@@ -1,0 +1,12 @@
+{
+  "name": "leavehome",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Shows when to leave home to catch SL public transport to school on time.",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "engines": { "node": ">=18" }
+}

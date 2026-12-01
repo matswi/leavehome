@@ -1,0 +1,92 @@
+// Client for SL Journey-planner v2 (Trafiklab). No API key required.
+// Docs: https://www.trafiklab.se/api/our-apis/sl/journey-planner-2/
+
+const DIRECT_BASE = 'https://journeyplanner.integration.sl.se/v2/';
+// Same-origin proxy (see server.js / worker.js) used when the browser blocks direct calls (CORS).
+const PROXY_BASE = new URL('api/', location.href).href;
+
+let base = localStorage.getItem('leavehome.apiBase') || DIRECT_BASE;
+
+async function getJson(path, params) {
+  const tryBase = async (b) => {
+    const url = new URL(path, b);
+    for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`SL svarade ${res.status}`);
+    return res.json();
+  };
+  try {
+    return await tryBase(base);
+  } catch (err) {
+    // A TypeError from fetch usually means CORS/network. Fall back to the proxy once.
+    if (err instanceof TypeError && base === DIRECT_BASE) {
+      const json = await tryBase(PROXY_BASE);
+      base = PROXY_BASE;
+      localStorage.setItem('leavehome.apiBase', base);
+      return json;
+    }
+    throw err;
+  }
+}
+
+export async function searchStops(query) {
+  const q = query.trim();
+  if (q.length < 2) return [];
+  const data = await getJson('stop-finder', {
+    name_sf: q,
+    any_obj_filter_sf: '2', // 2 = stops only
+    type_sf: 'any',
+  });
+  return (data.locations || [])
+    .filter((l) => l.type === 'stop')
+    .map((l) => ({ id: l.id, name: l.disassembledName || l.name }));
+}
+
+/** Fetch journeys that arrive at `destination` no later than `arriveBy` (Date). */
+export async function fetchTrips(origin, destination, arriveBy) {
+  const { date, time } = stockholmDateTime(arriveBy);
+  const data = await getJson('trips', {
+    type_origin: 'any',
+    name_origin: origin.id,
+    type_destination: 'any',
+    name_destination: destination.id,
+    calc_number_of_trips: '3',
+    language: 'sv',
+    // Arrival-time search (standard EFA parameters used by SL's planner).
+    itdDate: date,
+    itdTime: time,
+    itdTripDateTimeDepArr: 'arr',
+  });
+  return (data.journeys || []).map(toJourney).filter(Boolean);
+}
+
+/** Convert a raw API journey into { departure, arrival, lines }. */
+export function toJourney(raw) {
+  const legs = raw.legs || [];
+  if (!legs.length) return null;
+  const first = legs[0].origin || {};
+  const last = legs[legs.length - 1].destination || {};
+  // Prefer real-time estimates, fall back to the timetable.
+  const dep = first.departureTimeEstimated || first.departureTimePlanned;
+  const arr = last.arrivalTimeEstimated || last.arrivalTimePlanned;
+  if (!dep || !arr) return null;
+  const lines = legs
+    .map((leg) => leg.transportation)
+    .filter((t) => t && (t.disassembledName || t.number || t.name))
+    .map((t) => {
+      const name = t.disassembledName || t.number || t.name;
+      return t.product?.name ? `${t.product.name} ${name}` : name;
+    });
+  return { departure: new Date(dep), arrival: new Date(arr), lines };
+}
+
+export function stockholmDateTime(d) {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('sv-SE', {
+      timeZone: 'Europe/Stockholm',
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+    }).formatToParts(d).map((p) => [p.type, p.value]),
+  );
+  return { date: `${parts.year}${parts.month}${parts.day}`, time: `${parts.hour}${parts.minute}` };
+}
