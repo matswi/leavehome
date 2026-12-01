@@ -1,0 +1,168 @@
+import { searchStops, fetchTrips } from './sl.js';
+import { buildPlan, mustArriveAtStop, nextSchoolStart } from './planner.js';
+
+const STORAGE_KEY = 'leavehome.settings';
+const DEFAULTS = {
+  homeStop: null,
+  schoolStop: null,
+  walkToStop: 5,
+  walkToSchool: 5,
+  buffer: 5,
+  startTimes: { 1: '08:15', 2: '08:15', 3: '08:15', 4: '08:15', 5: '08:15' },
+};
+
+let settings = loadSettings();
+const $ = (sel) => document.querySelector(sel);
+
+function loadSettings() {
+  try {
+    return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(STORAGE_KEY)) };
+  } catch {
+    return { ...DEFAULTS };
+  }
+}
+function saveSettings() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+}
+
+const fmtTime = (d) =>
+  d.toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Stockholm' });
+
+// datetime-local needs "YYYY-MM-DDTHH:MM" in local time.
+function toLocalInput(d) {
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function countdown(target) {
+  const min = Math.floor((target - Date.now()) / 60_000);
+  if (min < 0) return 'Tiden har redan passerat';
+  if (min < 60) return `om ${min} min`;
+  return `om ${Math.floor(min / 60)} h ${min % 60} min`;
+}
+
+const escapeHtml = (s) =>
+  String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+// ---------- Main view ----------
+
+let requestId = 0;
+
+async function refresh() {
+  const result = $('#result');
+  if (!settings.homeStop || !settings.schoolStop) {
+    result.innerHTML = '<p class="muted">Börja med att välja hållplatser under ⚙︎ Inställningar.</p>';
+    return;
+  }
+  const schoolStart = new Date($('#school-start').value);
+  if (isNaN(schoolStart)) return;
+
+  const id = ++requestId;
+  result.innerHTML = '<p class="muted">Hämtar avgångar från SL …</p>';
+  try {
+    const journeys = await fetchTrips(settings.homeStop, settings.schoolStop, mustArriveAtStop(schoolStart, settings));
+    const plan = buildPlan(journeys, schoolStart, settings);
+    if (id !== requestId) return; // a newer request has started
+    result.innerHTML = `
+      <p class="leave-label">Gå hemifrån senast</p>
+      <p class="leave-time">${fmtTime(plan.leaveHome)}</p>
+      <p class="countdown">${countdown(plan.leaveHome)}</p>
+      <ul class="steps">
+        <li>🚶 ${settings.walkToStop} min promenad till ${escapeHtml(settings.homeStop.name)}</li>
+        <li>🚆 ${fmtTime(plan.journey.departure)} avgår ${escapeHtml(plan.journey.lines.join(', ') || 'resan')}</li>
+        <li>📍 ${fmtTime(plan.journey.arrival)} framme vid ${escapeHtml(settings.schoolStop.name)}</li>
+        <li>🏫 ${fmtTime(plan.arriveSchool)} framme vid skolan (start ${fmtTime(plan.schoolStart)})</li>
+      </ul>`;
+  } catch (err) {
+    if (id !== requestId) return;
+    console.error(err);
+    const msg = err instanceof TypeError ? 'Kunde inte nå SL. Kontrollera nätverket.' : err.message;
+    result.innerHTML = `<p class="error">${escapeHtml(msg)}</p>`;
+  }
+}
+
+// ---------- Settings dialog ----------
+
+function fillSettingsForm() {
+  const form = $('#settings-form');
+  form.walkToStop.value = settings.walkToStop;
+  form.walkToSchool.value = settings.walkToSchool;
+  form.buffer.value = settings.buffer;
+  for (let d = 1; d <= 5; d++) form[`start${d}`].value = settings.startTimes[d] || '';
+  document.querySelectorAll('.stop-picker').forEach(renderChosen);
+}
+
+function renderChosen(picker) {
+  const stop = settings[picker.dataset.key];
+  picker.querySelector('.chosen').textContent = stop ? `Vald: ${stop.name}` : 'Ingen vald';
+}
+
+function setupStopPicker(picker) {
+  const input = picker.querySelector('input');
+  const list = picker.querySelector('.suggestions');
+  let timer;
+  input.addEventListener('input', () => {
+    clearTimeout(timer);
+    // Debounce so we don't call SL for every keystroke.
+    timer = setTimeout(async () => {
+      try {
+        const stops = await searchStops(input.value);
+        list.replaceChildren(
+          ...stops.slice(0, 8).map((stop) => {
+            const li = document.createElement('li');
+            li.textContent = stop.name;
+            li.addEventListener('click', () => {
+              settings[picker.dataset.key] = stop;
+              input.value = '';
+              list.replaceChildren();
+              saveSettings();
+              renderChosen(picker);
+            });
+            return li;
+          }),
+        );
+      } catch (err) {
+        console.error(err);
+        list.innerHTML = '<li class="error">Kunde inte söka hållplatser</li>';
+      }
+    }, 350);
+  });
+}
+
+$('#settings-form').addEventListener('submit', () => {
+  const form = $('#settings-form');
+  const num = (v, fallback) => (Number.isFinite(parseInt(v, 10)) ? parseInt(v, 10) : fallback);
+  settings.walkToStop = num(form.walkToStop.value, DEFAULTS.walkToStop);
+  settings.walkToSchool = num(form.walkToSchool.value, DEFAULTS.walkToSchool);
+  settings.buffer = num(form.buffer.value, DEFAULTS.buffer);
+  settings.startTimes = {};
+  for (let d = 1; d <= 5; d++) {
+    const v = form[`start${d}`].value;
+    if (v) settings.startTimes[d] = v;
+  }
+  saveSettings();
+  resetSchoolStart();
+  refresh();
+});
+
+$('#open-settings').addEventListener('click', () => {
+  fillSettingsForm();
+  $('#settings').showModal();
+});
+
+// ---------- Start ----------
+
+function resetSchoolStart() {
+  const next = nextSchoolStart(settings.startTimes);
+  if (next) $('#school-start').value = toLocalInput(next);
+}
+
+document.querySelectorAll('.stop-picker').forEach(setupStopPicker);
+$('#school-start').addEventListener('change', refresh);
+$('#refresh').addEventListener('click', refresh);
+resetSchoolStart();
+refresh();
+if (!settings.homeStop || !settings.schoolStop) {
+  fillSettingsForm();
+  $('#settings').showModal();
+}

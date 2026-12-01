@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Dags att gå">
+  <meta name="theme-color" content="#0b5cad">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <link rel="stylesheet" href="style.css">
+  <title>Dags att gå</title>
+</head>
+<body>
+  <header>
+    <h1>Dags att gå</h1>
+    <button id="open-settings" class="icon-button" aria-label="Inställningar">⚙︎</button>
+  </header>
+
+  <main>
+    <section class="card">
+      <label for="school-start">Skolan börjar</label>
+      <input id="school-start" type="datetime-local">
+    </section>
+
+    <section class="card" id="result" aria-live="polite">
+      <p class="muted">Laddar …</p>
+    </section>
+
+    <button id="refresh" class="primary">Uppdatera</button>
+  </main>
+
+  <dialog id="settings">
+    <form method="dialog" id="settings-form">
+      <h2>Inställningar</h2>
+
+      <fieldset>
+        <legend>Hållplatser</legend>
+        <div class="stop-picker" data-key="homeStop">
+          <label>Hemma</label>
+          <input type="search" placeholder="Sök hållplats, t.ex. Odenplan" autocomplete="off">
+          <ul class="suggestions"></ul>
+          <p class="chosen muted"></p>
+        </div>
+        <div class="stop-picker" data-key="schoolStop">
+          <label>Vid skolan</label>
+          <input type="search" placeholder="Sök hållplats" autocomplete="off">
+          <ul class="suggestions"></ul>
+          <p class="chosen muted"></p>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Gångtid och marginal (minuter)</legend>
+        <label>Hem → hållplats <input type="number" name="walkToStop" min="0" max="60"></label>
+        <label>Hållplats → skolan <input type="number" name="walkToSchool" min="0" max="60"></label>
+        <label>Marginal <input type="number" name="buffer" min="0" max="30"></label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Skolstart per veckodag</legend>
+        <label>Måndag <input type="time" name="start1"></label>
+        <label>Tisdag <input type="time" name="start2"></label>
+        <label>Onsdag <input type="time" name="start3"></label>
+        <label>Torsdag <input type="time" name="start4"></label>
+        <label>Fredag <input type="time" name="start5"></label>
+      </fieldset>
+
+      <button type="submit" class="primary">Spara</button>
+    </form>
+  </dialog>
+
+  <script src="app.js" type="module"></script>
+</body>
+</html>
