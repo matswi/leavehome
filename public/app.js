@@ -103,7 +103,7 @@ async function refresh() {
       <p class="leave-time">${fmtTime(plan.leaveHome)}</p>
       <p class="countdown">${countdown(plan.leaveHome)}</p>
       <ul class="steps">
-        <li>🚶 ${settings.walkToStop} min promenad till ${escapeHtml(settings.homeStop.name)}</li>
+        <li>📍 ${settings.walkToStop} min till ${escapeHtml(settings.homeStop.name)}</li>
         ${rideSteps(plan.journey, settings.schoolStop.name)}
         <li>🏫 ${fmtTime(plan.arriveSchool)} framme vid skolan (start ${fmtTime(plan.schoolStart)})</li>
       </ul>`;
