@@ -2,7 +2,7 @@
 // Docs: https://www.trafiklab.se/api/our-apis/sl/journey-planner-2/
 
 const DIRECT_BASE = 'https://journeyplanner.integration.sl.se/v2/';
-// Same-origin proxy (see server.js / worker.js) used when the browser blocks direct calls (CORS).
+// Same-origin proxy (see server.js) used when the browser blocks direct calls (CORS).
 const PROXY_BASE = new URL('api/', location.href).href;
 
 let base = localStorage.getItem('leavehome.apiBase') || DIRECT_BASE;
