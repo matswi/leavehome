@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 // sl.js reads location/localStorage at import time; provide minimal stubs.
 globalThis.location = { href: 'http://localhost/' };
 globalThis.localStorage = { getItem: () => null, setItem: () => {} };
-const { toJourney, stockholmDateTime } = await import('../public/sl.js');
+const { toJourney, stockholmDateTime, fetchTrips } = await import('../public/sl.js');
 
 test('toJourney prefers real-time and lists lines', () => {
   const j = toJourney({
@@ -33,4 +33,16 @@ test('toJourney returns null without legs', () => {
 test('stockholmDateTime formats in Stockholm time', () => {
   // 07:10 UTC in December = 08:10 in Stockholm (CET)
   assert.deepEqual(stockholmDateTime(new Date('2026-12-02T07:10:00Z')), { date: '20261202', time: '0810' });
+});
+
+test('fetchTrips sends the arrival date and time in the names SL v2 understands', async () => {
+  let url;
+  globalThis.fetch = async (u) => {
+    url = new URL(u);
+    return { ok: true, json: async () => ({ journeys: [] }) };
+  };
+  await fetchTrips({ id: 'A' }, { id: 'B' }, new Date('2026-12-07T07:05:00Z'));
+  assert.equal(url.searchParams.get('itd_date'), '20261207');
+  assert.equal(url.searchParams.get('itd_time'), '0805');
+  assert.equal(url.searchParams.get('itd_trip_date_time_dep_arr'), 'arr');
 });

@@ -52,10 +52,11 @@ export async function fetchTrips(origin, destination, arriveBy) {
     name_destination: destination.id,
     calc_number_of_trips: '3',
     language: 'sv',
-    // Arrival-time search (standard EFA parameters used by SL's planner).
-    itdDate: date,
-    itdTime: time,
-    itdTripDateTimeDepArr: 'arr',
+    // Arrival-time search. Journey-planner v2 only understands the snake_case names;
+    // with any other spelling SL silently ignores them and returns trips leaving now.
+    itd_date: date,
+    itd_time: time,
+    itd_trip_date_time_dep_arr: 'arr',
   });
   return (data.journeys || []).map(toJourney).filter(Boolean);
 }

@@ -36,12 +36,35 @@ export function buildPlan(journeys, schoolStart, s) {
 export function nextSchoolStart(startTimes, now = new Date()) {
   for (let offset = 0; offset < 8; offset++) {
     const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
-    const isoWeekday = ((day.getDay() + 6) % 7) + 1;
-    const hhmm = startTimes[isoWeekday];
-    if (!hhmm) continue;
-    const [h, m] = hhmm.split(':').map(Number);
-    day.setHours(h, m, 0, 0);
-    if (day > now) return day;
+    const start = startOn(day, startTimes);
+    if (start && start > now) return start;
   }
   return null;
+}
+
+/**
+ * Next school start on a given ISO weekday (1 = Monday … 7 = Sunday):
+ * today if that is the weekday and school has not started yet, otherwise the coming one.
+ * Returns null if the weekday has no start time.
+ */
+export function nextSchoolStartOn(isoWeekday, startTimes, now = new Date()) {
+  if (!startTimes[isoWeekday]) return null;
+  for (let offset = 0; offset < 8; offset++) {
+    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
+    if (isoWeekdayOf(day) !== isoWeekday) continue;
+    const start = startOn(day, startTimes);
+    if (start > now) return start;
+  }
+  return null;
+}
+
+export const isoWeekdayOf = (d) => ((d.getDay() + 6) % 7) + 1;
+
+function startOn(day, startTimes) {
+  const hhmm = startTimes[isoWeekdayOf(day)];
+  if (!hhmm) return null;
+  const [h, m] = hhmm.split(':').map(Number);
+  const start = new Date(day);
+  start.setHours(h, m, 0, 0);
+  return start;
 }

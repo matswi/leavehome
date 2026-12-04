@@ -36,3 +36,8 @@ fieldset label { font-weight: 500; margin-bottom: 10px; }
 .suggestions { list-style: none; margin: 4px 0 0; padding: 0; }
 .suggestions li { padding: 10px; border-bottom: 1px solid #d0d5db55; cursor: pointer; }
 .chosen { margin: 6px 0 0; }
+.day-buttons { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.day-buttons button { font: inherit; font-weight: 600; padding: 12px 0; border-radius: 10px; border: 1px solid #c8ced6; background: var(--card); color: var(--text); }
+.day-buttons button[aria-pressed="true"] { background: var(--blue); border-color: var(--blue); color: #fff; }
+.day-buttons button:disabled { opacity: 0.4; }
+#school-start { margin: 10px 0 0; }

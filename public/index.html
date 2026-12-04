@@ -19,8 +19,15 @@
 
   <main>
     <section class="card">
-      <label for="school-start">Skolan börjar</label>
-      <input id="school-start" type="datetime-local">
+      <label id="day-label">Vilken dag?</label>
+      <div class="day-buttons" role="group" aria-labelledby="day-label">
+        <button type="button" data-day="1">Mån</button>
+        <button type="button" data-day="2">Tis</button>
+        <button type="button" data-day="3">Ons</button>
+        <button type="button" data-day="4">Tor</button>
+        <button type="button" data-day="5">Fre</button>
+      </div>
+      <p id="school-start" class="muted"></p>
     </section>
 
     <section class="card" id="result" aria-live="polite">

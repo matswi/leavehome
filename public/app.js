@@ -1,5 +1,5 @@
 import { searchStops, fetchTrips } from './sl.js';
-import { buildPlan, mustArriveAtStop, nextSchoolStart } from './planner.js';
+import { buildPlan, mustArriveAtStop, nextSchoolStart, nextSchoolStartOn, isoWeekdayOf } from './planner.js';
 
 const STORAGE_KEY = 'leavehome.settings';
 const DEFAULTS = {
@@ -28,16 +28,17 @@ function saveSettings() {
 const fmtTime = (d) =>
   d.toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Stockholm' });
 
-// datetime-local needs "YYYY-MM-DDTHH:MM" in local time.
-function toLocalInput(d) {
-  const pad = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
+const fmtDay = (d) =>
+  d.toLocaleDateString('sv-SE', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Stockholm' });
+
+// Selected ISO weekday (1 = Monday … 5 = Friday). The date is always the next occurrence of that day.
+let selectedDay = null;
 
 function countdown(target) {
   const min = Math.floor((target - Date.now()) / 60_000);
   if (min < 0) return 'Tiden har redan passerat';
   if (min < 60) return `om ${min} min`;
+  if (min >= 1440) return `om ${Math.floor(min / 1440)} d ${Math.floor((min % 1440) / 60)} h`;
   return `om ${Math.floor(min / 60)} h ${min % 60} min`;
 }
 
@@ -54,8 +55,15 @@ async function refresh() {
     result.innerHTML = '<p class="muted">Börja med att välja hållplatser under ⚙︎ Inställningar.</p>';
     return;
   }
-  const schoolStart = new Date($('#school-start').value);
-  if (isNaN(schoolStart)) return;
+  // Recompute on every refresh so a day that has passed rolls over to next week.
+  const schoolStart = selectedDay && nextSchoolStartOn(selectedDay, settings.startTimes);
+  $('#school-start').textContent = schoolStart
+    ? `Skolan börjar ${fmtDay(schoolStart)} kl ${fmtTime(schoolStart)}`
+    : 'Ingen skolstart inställd för den dagen.';
+  if (!schoolStart) {
+    result.innerHTML = '<p class="muted">Välj en dag med skolstart, eller ställ in tider under ⚙︎ Inställningar.</p>';
+    return;
+  }
 
   const id = ++requestId;
   result.innerHTML = '<p class="muted">Hämtar avgångar från SL …</p>';
@@ -141,7 +149,7 @@ $('#settings-form').addEventListener('submit', () => {
     if (v) settings.startTimes[d] = v;
   }
   saveSettings();
-  resetSchoolStart();
+  renderDayButtons();
   refresh();
 });
 
@@ -152,15 +160,29 @@ $('#open-settings').addEventListener('click', () => {
 
 // ---------- Start ----------
 
-function resetSchoolStart() {
-  const next = nextSchoolStart(settings.startTimes);
-  if (next) $('#school-start').value = toLocalInput(next);
+function renderDayButtons() {
+  if (!selectedDay || !settings.startTimes[selectedDay]) {
+    const next = nextSchoolStart(settings.startTimes);
+    selectedDay = next ? isoWeekdayOf(next) : null;
+  }
+  document.querySelectorAll('.day-buttons button').forEach((btn) => {
+    const day = Number(btn.dataset.day);
+    btn.disabled = !settings.startTimes[day];
+    btn.setAttribute('aria-pressed', String(day === selectedDay));
+  });
 }
 
+document.querySelectorAll('.day-buttons button').forEach((btn) =>
+  btn.addEventListener('click', () => {
+    selectedDay = Number(btn.dataset.day);
+    renderDayButtons();
+    refresh();
+  }),
+);
+
 document.querySelectorAll('.stop-picker').forEach(setupStopPicker);
-$('#school-start').addEventListener('change', refresh);
 $('#refresh').addEventListener('click', refresh);
-resetSchoolStart();
+renderDayButtons();
 refresh();
 if (!settings.homeStop || !settings.schoolStop) {
   fillSettingsForm();
