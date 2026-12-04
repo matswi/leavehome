@@ -61,7 +61,7 @@ export async function fetchTrips(origin, destination, arriveBy) {
   return (data.journeys || []).map(toJourney).filter(Boolean);
 }
 
-/** Convert a raw API journey into { departure, arrival, lines }. */
+/** Convert a raw API journey into { departure, arrival, lines, legs }. */
 export function toJourney(raw) {
   const legs = raw.legs || [];
   if (!legs.length) return null;
@@ -71,15 +71,34 @@ export function toJourney(raw) {
   const dep = first.departureTimeEstimated || first.departureTimePlanned;
   const arr = last.arrivalTimeEstimated || last.arrivalTimePlanned;
   if (!dep || !arr) return null;
-  const lines = legs
-    .map((leg) => leg.transportation)
-    .filter((t) => t && (t.disassembledName || t.number || t.name))
-    .map((t) => {
-      const name = t.disassembledName || t.number || t.name;
-      return t.product?.name ? `${t.product.name} ${name}` : name;
-    });
-  return { departure: new Date(dep), arrival: new Date(arr), lines };
+  const rides = legs.map(toRide).filter(Boolean);
+  return { departure: new Date(dep), arrival: new Date(arr), lines: rides.map((r) => r.line), legs: rides };
 }
+
+// EFA product classes 99 and 100 are walking legs (e.g. between platforms at a change).
+const WALK_CLASSES = new Set([99, 100]);
+
+/** One vehicle leg: { line, product, from, to, departure, arrival }, or null for walking legs. */
+function toRide(leg) {
+  const t = leg.transportation;
+  if (!t || WALK_CLASSES.has(t.product?.class)) return null;
+  const name = t.disassembledName || t.number || t.name;
+  if (!name) return null;
+  const o = leg.origin || {};
+  const d = leg.destination || {};
+  const dep = o.departureTimeEstimated || o.departureTimePlanned;
+  const arr = d.arrivalTimeEstimated || d.arrivalTimePlanned;
+  return {
+    line: t.product?.name ? `${t.product.name} ${name}` : name,
+    product: t.product?.name || '',
+    from: stopName(o),
+    to: stopName(d),
+    departure: dep ? new Date(dep) : null,
+    arrival: arr ? new Date(arr) : null,
+  };
+}
+
+const stopName = (p) => p.parent?.disassembledName || p.disassembledName || p.name || '';
 
 export function stockholmDateTime(d) {
   const parts = Object.fromEntries(

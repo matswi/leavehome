@@ -24,6 +24,37 @@ test('toJourney prefers real-time and lists lines', () => {
   assert.equal(j.departure.toISOString(), '2026-12-02T06:41:00.000Z');
   assert.equal(j.arrival.toISOString(), '2026-12-02T07:06:00.000Z');
   assert.deepEqual(j.lines, ['Buss 4', 'Tunnelbana 17']);
+  assert.equal(j.legs.length, 2);
+  assert.equal(j.legs[1].departure.toISOString(), '2026-12-02T06:55:00.000Z');
+});
+
+test('toJourney lists every ride with its own times and skips walking between platforms', () => {
+  const j = toJourney({
+    legs: [
+      {
+        origin: { name: 'Stocksund', departureTimePlanned: '2026-12-07T06:40:00Z' },
+        destination: { name: 'Stockholms östra', arrivalTimePlanned: '2026-12-07T06:52:00Z' },
+        transportation: { disassembledName: '27', product: { name: 'Roslagsbanan', class: 4 } },
+      },
+      {
+        origin: { name: 'Stockholms östra' },
+        destination: { name: 'Tekniska högskolan' },
+        transportation: { product: { name: 'Fotgängare', class: 100 } },
+      },
+      {
+        origin: { disassembledName: 'Tekniska högskolan', departureTimePlanned: '2026-12-07T06:57:00Z', departureTimeEstimated: '2026-12-07T06:58:00Z' },
+        destination: { disassembledName: 'T-Centralen', arrivalTimePlanned: '2026-12-07T07:04:00Z' },
+        transportation: { disassembledName: '14', product: { name: 'Tunnelbana', class: 2 } },
+      },
+    ],
+  });
+  assert.deepEqual(
+    j.legs.map((r) => [r.line, r.from, r.to, r.departure.toISOString(), r.arrival.toISOString()]),
+    [
+      ['Roslagsbanan 27', 'Stocksund', 'Stockholms östra', '2026-12-07T06:40:00.000Z', '2026-12-07T06:52:00.000Z'],
+      ['Tunnelbana 14', 'Tekniska högskolan', 'T-Centralen', '2026-12-07T06:58:00.000Z', '2026-12-07T07:04:00.000Z'],
+    ],
+  );
 });
 
 test('toJourney returns null without legs', () => {

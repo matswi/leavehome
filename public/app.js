@@ -45,6 +45,32 @@ function countdown(target) {
 const escapeHtml = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
+const productIcon = (product) => {
+  const p = product.toLowerCase();
+  if (p.includes('tunnelbana')) return '🚇';
+  if (p.includes('buss')) return '🚌';
+  if (p.includes('spårväg') || p.includes('lokalbana')) return '🚊';
+  if (p.includes('båt') || p.includes('färja')) return '⛴️';
+  return '🚆';
+};
+
+/** One line per vehicle, so every change shows its own departure time. */
+function rideSteps(journey, schoolStopName) {
+  const rides = journey.legs || [];
+  if (!rides.length) {
+    return `<li>🚆 ${fmtTime(journey.departure)} avgår resan</li>
+      <li>📍 ${fmtTime(journey.arrival)} framme vid ${escapeHtml(schoolStopName)}</li>`;
+  }
+  return rides
+    .map((r, i) => {
+      const dep = r.departure ? fmtTime(r.departure) : '';
+      const arr = r.arrival ? `<br><span class="muted">framme ${fmtTime(r.arrival)} ${escapeHtml(r.to)}</span>` : '';
+      const verb = i === 0 ? 'avgår' : 'byte till';
+      return `<li>${productIcon(r.product)} ${dep} ${verb} ${escapeHtml(r.line)} från ${escapeHtml(r.from)}${arr}</li>`;
+    })
+    .join('');
+}
+
 // ---------- Main view ----------
 
 let requestId = 0;
@@ -77,8 +103,7 @@ async function refresh() {
       <p class="countdown">${countdown(plan.leaveHome)}</p>
       <ul class="steps">
         <li>🚶 ${settings.walkToStop} min promenad till ${escapeHtml(settings.homeStop.name)}</li>
-        <li>🚆 ${fmtTime(plan.journey.departure)} avgår ${escapeHtml(plan.journey.lines.join(', ') || 'resan')}</li>
-        <li>📍 ${fmtTime(plan.journey.arrival)} framme vid ${escapeHtml(settings.schoolStop.name)}</li>
+        ${rideSteps(plan.journey, settings.schoolStop.name)}
         <li>🏫 ${fmtTime(plan.arriveSchool)} framme vid skolan (start ${fmtTime(plan.schoolStart)})</li>
       </ul>`;
   } catch (err) {
