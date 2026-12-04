@@ -41,3 +41,7 @@ fieldset label { font-weight: 500; margin-bottom: 10px; }
 .day-buttons button[aria-pressed="true"] { background: var(--blue); border-color: var(--blue); color: #fff; }
 .day-buttons button:disabled { opacity: 0.4; }
 #school-start { margin: 10px 0 0; }
+.dialog-header { display: flex; justify-content: space-between; align-items: center; }
+.dialog-header h2 { margin: 0; }
+.small { font-size: 0.9rem; margin: 4px 0 14px; }
+.notice { background: #fff4e5; color: #8a4b00; border-radius: 12px; padding: 10px 14px; margin: 0 0 14px; }

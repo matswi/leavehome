@@ -1,14 +1,20 @@
 // Minimal dev/hosting server with zero dependencies.
 // Serves ./public and proxies /api/* to SL Journey-planner v2, which avoids CORS issues in the browser.
-// Usage: node server.js   (PORT env var optional, default 8080)
+// Also stores the shared settings in a JSON file (GET/PUT /settings), so everyone using
+// this server sees the same settings. There is no login: anyone who can reach the server can change them.
+// Usage: node server.js   (PORT env var optional, default 8080;
+//                          SETTINGS_FILE optional, default ./settings.json)
 
 import http from 'node:http';
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile, rename } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const PORT = process.env.PORT || 8080;
-const PUBLIC_DIR = join(fileURLToPath(new URL('.', import.meta.url)), 'public');
+const ROOT_DIR = fileURLToPath(new URL('.', import.meta.url));
+const PUBLIC_DIR = join(ROOT_DIR, 'public');
+const SETTINGS_FILE = process.env.SETTINGS_FILE || join(ROOT_DIR, 'settings.json');
+const MAX_SETTINGS_BYTES = 16 * 1024;
 const SL_BASE = 'https://journeyplanner.integration.sl.se/v2/';
 const ALLOWED_ENDPOINTS = new Set(['stop-finder', 'trips']);
 
@@ -36,6 +42,57 @@ async function proxy(req, res, url) {
   }
 }
 
+async function settingsHandler(req, res) {
+  const json = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
+  if (req.method === 'GET') {
+    try {
+      const body = await readFile(SETTINGS_FILE);
+      res.writeHead(200, json).end(body);
+    } catch (err) {
+      if (err.code === 'ENOENT') res.writeHead(404, json).end('{}');
+      else {
+        console.error(err);
+        res.writeHead(500).end();
+      }
+    }
+    return;
+  }
+  if (req.method !== 'PUT') {
+    res.writeHead(405, { allow: 'GET, PUT' }).end();
+    return;
+  }
+  let size = 0;
+  const chunks = [];
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > MAX_SETTINGS_BYTES) {
+      res.writeHead(413).end();
+      return;
+    }
+    chunks.push(chunk);
+  }
+  let data;
+  try {
+    data = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  } catch {
+    data = null;
+  }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    res.writeHead(400).end();
+    return;
+  }
+  try {
+    // Write to a temp file and rename, so a crash never leaves a half-written file.
+    const tmp = `${SETTINGS_FILE}.tmp`;
+    await writeFile(tmp, JSON.stringify(data, null, 2));
+    await rename(tmp, SETTINGS_FILE);
+    res.writeHead(204).end();
+  } catch (err) {
+    console.error(err);
+    res.writeHead(500).end();
+  }
+}
+
 async function serveStatic(res, url) {
   const path = normalize(url.pathname === '/' ? '/index.html' : url.pathname);
   if (path.includes('..')) {
@@ -55,6 +112,7 @@ http
   .createServer((req, res) => {
     const url = new URL(req.url, 'http://localhost');
     if (url.pathname.startsWith('/api/')) return proxy(req, res, url);
+    if (url.pathname === '/settings') return settingsHandler(req, res);
     return serveStatic(res, url);
   })
   .listen(PORT, () => console.log(`leavehome running at http://localhost:${PORT}`));

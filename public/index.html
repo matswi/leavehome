@@ -18,6 +18,7 @@
   </header>
 
   <main>
+    <p id="notice" class="notice" role="status" hidden></p>
     <section class="card">
       <label id="day-label">Vilken dag?</label>
       <div class="day-buttons" role="group" aria-labelledby="day-label">
@@ -39,7 +40,11 @@
 
   <dialog id="settings">
     <form method="dialog" id="settings-form">
-      <h2>Inställningar</h2>
+      <div class="dialog-header">
+        <h2>Inställningar</h2>
+        <button type="button" id="close-settings" class="icon-button" aria-label="Stäng utan att spara">✕</button>
+      </div>
+      <p class="muted small">Inställningarna delas av alla som använder appen.</p>
 
       <fieldset>
         <legend>Hållplatser</legend>
@@ -86,7 +91,7 @@
         <label>Fredag <input type="time" name="start5"></label>
       </fieldset>
 
-      <button type="submit" class="primary">Spara</button>
+      <button type="submit" value="save" class="primary">Spara</button>
     </form>
   </dialog>
 

@@ -9,7 +9,7 @@ The user interface is in Swedish ("Dags att gå"); code and docs are in English.
 2. The app asks [SL Journey-planner v2](https://www.trafiklab.se/api/our-apis/sl/journey-planner-2/) for journeys arriving no later than that (real-time estimates are used when available).
 3. It picks the journey that departs latest but still makes it, and subtracts the time from home to the stop. That is when to leave home.
 
-Settings (home stop, school stop, time to/from the stops, buffer and school start per weekday) are stored in the browser's `localStorage`. No account and no API key are needed.
+Settings (home stop, school stop, time to/from the stops, buffer, max changes and school start per weekday) are shared: `server.js` stores them in `settings.json` (or the path in `SETTINGS_FILE`), so everyone using the same server sees the same settings. There is no login, so anyone who can reach the server can change them; fine on a home network, but don't expose `server.js` to the internet as is. Each browser also keeps a copy in `localStorage`, used if the server can't be reached. On Cloudflare Workers or GitHub Pages there is no `/settings`, so settings stay per device. No account and no API key are needed.
 
 ## Run locally
 
@@ -20,7 +20,7 @@ npm start          # serves http://localhost:8080
 npm test           # unit tests for the planning logic
 ```
 
-`server.js` serves `public/` and proxies `/api/*` to SL, so the browser never has to call SL directly.
+`server.js` serves `public/`, proxies `/api/*` to SL so the browser never has to call SL directly, and stores the shared settings at `/settings`.
 
 ## CORS and hosting
 
@@ -44,6 +44,6 @@ Open the page in Safari, tap Share and choose "Add to Home Screen". It opens ful
 | `public/app.js` | UI logic and settings |
 | `public/sl.js` | SL API client (stop search, arrival-time trip search) |
 | `public/planner.js` | Pure planning logic (unit tested) |
-| `server.js` | Zero-dependency static server and SL proxy |
+| `server.js` | Zero-dependency static server, SL proxy and shared settings |
 | `worker.js`, `wrangler.toml` | Cloudflare Worker deployment |
 | `test/` | Tests run with `node --test` |

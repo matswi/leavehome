@@ -12,7 +12,13 @@ const DEFAULTS = {
   startTimes: { 1: '08:15', 2: '08:15', 3: '08:15', 4: '08:15', 5: '08:15' },
 };
 
+// Shared settings live on the server (see server.js). A copy is kept in localStorage so the
+// app still works if the server is unreachable, or when hosted somewhere without /settings.
+const SETTINGS_URL = new URL('settings', location.href).href;
+
 let settings = loadSettings();
+// Copy edited in the settings dialog. Only applied on "Spara"; ✕ throws it away.
+let draft = null;
 const $ = (sel) => document.querySelector(sel);
 
 function loadSettings() {
@@ -22,8 +28,43 @@ function loadSettings() {
     return { ...DEFAULTS };
   }
 }
-function saveSettings() {
+
+async function saveSettings() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+  try {
+    const res = await fetch(SETTINGS_URL, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(settings),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    showNotice('');
+  } catch (err) {
+    console.warn('Could not save settings on the server', err);
+    showNotice('Kunde inte spara på servern. Inställningarna är bara sparade på den här enheten.');
+  }
+}
+
+/** Fetch the shared settings. Returns true if they changed. */
+async function syncFromServer() {
+  try {
+    const res = await fetch(SETTINGS_URL, { cache: 'no-store' });
+    if (!res.ok) return false; // 404: nothing saved on the server yet, or no server storage
+    const remote = { ...DEFAULTS, ...(await res.json()) };
+    if (JSON.stringify(remote) === JSON.stringify(settings)) return false;
+    settings = remote;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+    return true;
+  } catch (err) {
+    console.warn('Could not load settings from the server', err);
+    return false;
+  }
+}
+
+function showNotice(text) {
+  const el = $('#notice');
+  el.textContent = text;
+  el.hidden = !text;
 }
 
 const fmtTime = (d) =>
@@ -117,6 +158,12 @@ async function refresh() {
 
 // ---------- Settings dialog ----------
 
+function openSettings() {
+  draft = structuredClone(settings);
+  fillSettingsForm();
+  $('#settings').showModal();
+}
+
 function fillSettingsForm() {
   const form = $('#settings-form');
   form.walkToStop.value = settings.walkToStop;
@@ -128,7 +175,7 @@ function fillSettingsForm() {
 }
 
 function renderChosen(picker) {
-  const stop = settings[picker.dataset.key];
+  const stop = draft[picker.dataset.key];
   picker.querySelector('.chosen').textContent = stop ? `Vald: ${stop.name}` : 'Ingen vald';
 }
 
@@ -136,6 +183,10 @@ function setupStopPicker(picker) {
   const input = picker.querySelector('input');
   const list = picker.querySelector('.suggestions');
   let timer;
+  // Enter in the search field should not submit (and save) the whole form.
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') e.preventDefault();
+  });
   input.addEventListener('input', () => {
     clearTimeout(timer);
     // Debounce so we don't call SL for every keystroke.
@@ -147,10 +198,9 @@ function setupStopPicker(picker) {
             const li = document.createElement('li');
             li.textContent = stop.name;
             li.addEventListener('click', () => {
-              settings[picker.dataset.key] = stop;
+              draft[picker.dataset.key] = stop;
               input.value = '';
               list.replaceChildren();
-              saveSettings();
               renderChosen(picker);
             });
             return li;
@@ -164,27 +214,36 @@ function setupStopPicker(picker) {
   });
 }
 
-$('#settings-form').addEventListener('submit', () => {
+$('#settings-form').addEventListener('submit', (event) => {
+  // Only the "Spara" button saves. Closing the dialog any other way discards the draft.
+  if (event.submitter?.value !== 'save') return;
   const form = $('#settings-form');
   const num = (v, fallback) => (Number.isFinite(parseInt(v, 10)) ? parseInt(v, 10) : fallback);
-  settings.walkToStop = num(form.walkToStop.value, DEFAULTS.walkToStop);
-  settings.walkToSchool = num(form.walkToSchool.value, DEFAULTS.walkToSchool);
-  settings.buffer = num(form.buffer.value, DEFAULTS.buffer);
-  settings.maxChanges = num(form.maxChanges.value, DEFAULTS.maxChanges);
-  settings.startTimes = {};
+  draft.walkToStop = num(form.walkToStop.value, DEFAULTS.walkToStop);
+  draft.walkToSchool = num(form.walkToSchool.value, DEFAULTS.walkToSchool);
+  draft.buffer = num(form.buffer.value, DEFAULTS.buffer);
+  draft.maxChanges = num(form.maxChanges.value, DEFAULTS.maxChanges);
+  draft.startTimes = {};
   for (let d = 1; d <= 5; d++) {
     const v = form[`start${d}`].value;
-    if (v) settings.startTimes[d] = v;
+    if (v) draft.startTimes[d] = v;
   }
+  settings = draft;
   saveSettings();
   renderDayButtons();
   refresh();
 });
 
-$('#open-settings').addEventListener('click', () => {
-  fillSettingsForm();
-  $('#settings').showModal();
+$('#settings').addEventListener('close', () => {
+  draft = null;
+  document.querySelectorAll('.stop-picker').forEach((p) => {
+    p.querySelector('input').value = '';
+    p.querySelector('.suggestions').replaceChildren();
+  });
 });
+
+$('#open-settings').addEventListener('click', openSettings);
+$('#close-settings').addEventListener('click', () => $('#settings').close());
 
 // ---------- Start ----------
 
@@ -208,11 +267,21 @@ document.querySelectorAll('.day-buttons button').forEach((btn) =>
   }),
 );
 
-document.querySelectorAll('.stop-picker').forEach(setupStopPicker);
-$('#refresh').addEventListener('click', refresh);
-renderDayButtons();
-refresh();
-if (!settings.homeStop || !settings.schoolStop) {
-  fillSettingsForm();
-  $('#settings').showModal();
+// Pick up changes someone else saved, then redraw.
+async function syncAndRefresh() {
+  await syncFromServer();
+  renderDayButtons();
+  await refresh();
 }
+
+document.querySelectorAll('.stop-picker').forEach(setupStopPicker);
+$('#refresh').addEventListener('click', syncAndRefresh);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && !$('#settings').open) syncAndRefresh();
+});
+
+renderDayButtons();
+refresh(); // show the local copy right away
+syncAndRefresh().then(() => {
+  if (!settings.homeStop || !settings.schoolStop) openSettings();
+});
