@@ -4,6 +4,10 @@
 // this server sees the same settings. There is no login: anyone who can reach the server can change them.
 // Usage: node server.js   (PORT env var optional, default 8080;
 //                          SETTINGS_FILE optional, default ./settings.json)
+//
+// As a Home Assistant add-on (see ha-addon/), the Supervisor writes the add-on options to
+// /data/options.json (or OPTIONS_FILE). When that file exists, only Home Assistant's ingress
+// proxy may connect, unless the option allow_direct_access is true.
 
 import http from 'node:http';
 import { readFile, writeFile, rename } from 'node:fs/promises';
@@ -14,6 +18,9 @@ const PORT = process.env.PORT || 8080;
 const ROOT_DIR = fileURLToPath(new URL('.', import.meta.url));
 const PUBLIC_DIR = join(ROOT_DIR, 'public');
 const SETTINGS_FILE = process.env.SETTINGS_FILE || join(ROOT_DIR, 'settings.json');
+const OPTIONS_FILE = process.env.OPTIONS_FILE || '/data/options.json';
+// The only address Home Assistant's ingress proxy connects from. Overridable for tests.
+const INGRESS_IP = process.env.INGRESS_IP || '172.30.32.2';
 const MAX_SETTINGS_BYTES = 16 * 1024;
 const SL_BASE = 'https://journeyplanner.integration.sl.se/v2/';
 const ALLOWED_ENDPOINTS = new Set(['stop-finder', 'trips']);
@@ -25,6 +32,25 @@ const TYPES = {
   '.svg': 'image/svg+xml',
   '.webmanifest': 'application/manifest+json',
 };
+
+// Returns the add-on options, or null when not running as a Home Assistant add-on.
+async function loadOptions() {
+  try {
+    return JSON.parse(await readFile(OPTIONS_FILE, 'utf8'));
+  } catch (err) {
+    if (err.code === 'ENOENT') return null;
+    // The file exists but can't be read: stay locked down to ingress.
+    console.error(`Could not read ${OPTIONS_FILE}:`, err.message);
+    return {};
+  }
+}
+
+const options = await loadOptions();
+const ingressOnly = options !== null && options.allow_direct_access !== true;
+
+function clientIp(req) {
+  return (req.socket.remoteAddress || '').replace(/^::ffff:/, '');
+}
 
 async function proxy(req, res, url) {
   const endpoint = url.pathname.slice('/api/'.length);
@@ -110,9 +136,17 @@ async function serveStatic(res, url) {
 
 http
   .createServer((req, res) => {
+    if (ingressOnly && clientIp(req) !== INGRESS_IP) {
+      res.writeHead(403, { 'content-type': 'text/plain; charset=utf-8' }).end('Forbidden');
+      return;
+    }
     const url = new URL(req.url, 'http://localhost');
     if (url.pathname.startsWith('/api/')) return proxy(req, res, url);
     if (url.pathname === '/settings') return settingsHandler(req, res);
     return serveStatic(res, url);
   })
-  .listen(PORT, () => console.log(`leavehome running at http://localhost:${PORT}`));
+  .listen(PORT, () => {
+    console.log(`leavehome running at http://localhost:${PORT}`);
+    if (ingressOnly) console.log(`Home Assistant add-on: only ingress (${INGRESS_IP}) may connect`);
+    else if (options) console.log('Home Assistant add-on: direct access allowed');
+  });
