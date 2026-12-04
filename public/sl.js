@@ -42,8 +42,11 @@ export async function searchStops(query) {
     .map((l) => ({ id: l.id, name: l.disassembledName || l.name }));
 }
 
-/** Fetch journeys that arrive at `destination` no later than `arriveBy` (Date). */
-export async function fetchTrips(origin, destination, arriveBy) {
+/**
+ * Fetch journeys that arrive at `destination` no later than `arriveBy` (Date),
+ * with at most `maxChanges` changes (0-9, SL's default is 9).
+ */
+export async function fetchTrips(origin, destination, arriveBy, maxChanges = 9) {
   const { date, time } = stockholmDateTime(arriveBy);
   const data = await getJson('trips', {
     type_origin: 'any',
@@ -52,6 +55,7 @@ export async function fetchTrips(origin, destination, arriveBy) {
     name_destination: destination.id,
     calc_number_of_trips: '3',
     language: 'sv',
+    max_changes: String(maxChanges),
     // Arrival-time search. Journey-planner v2 only understands the snake_case names;
     // with any other spelling SL silently ignores them and returns trips leaving now.
     itd_date: date,

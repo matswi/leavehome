@@ -8,6 +8,7 @@ const DEFAULTS = {
   walkToStop: 5,
   walkToSchool: 5,
   buffer: 5,
+  maxChanges: 1,
   startTimes: { 1: '08:15', 2: '08:15', 3: '08:15', 4: '08:15', 5: '08:15' },
 };
 
@@ -94,7 +95,7 @@ async function refresh() {
   const id = ++requestId;
   result.innerHTML = '<p class="muted">Hämtar avgångar från SL …</p>';
   try {
-    const journeys = await fetchTrips(settings.homeStop, settings.schoolStop, mustArriveAtStop(schoolStart, settings));
+    const journeys = await fetchTrips(settings.homeStop, settings.schoolStop, mustArriveAtStop(schoolStart, settings), settings.maxChanges);
     const plan = buildPlan(journeys, schoolStart, settings);
     if (id !== requestId) return; // a newer request has started
     result.innerHTML = `
@@ -121,6 +122,7 @@ function fillSettingsForm() {
   form.walkToStop.value = settings.walkToStop;
   form.walkToSchool.value = settings.walkToSchool;
   form.buffer.value = settings.buffer;
+  form.maxChanges.value = String(settings.maxChanges);
   for (let d = 1; d <= 5; d++) form[`start${d}`].value = settings.startTimes[d] || '';
   document.querySelectorAll('.stop-picker').forEach(renderChosen);
 }
@@ -168,6 +170,7 @@ $('#settings-form').addEventListener('submit', () => {
   settings.walkToStop = num(form.walkToStop.value, DEFAULTS.walkToStop);
   settings.walkToSchool = num(form.walkToSchool.value, DEFAULTS.walkToSchool);
   settings.buffer = num(form.buffer.value, DEFAULTS.buffer);
+  settings.maxChanges = num(form.maxChanges.value, DEFAULTS.maxChanges);
   settings.startTimes = {};
   for (let d = 1; d <= 5; d++) {
     const v = form[`start${d}`].value;

@@ -72,8 +72,9 @@ test('fetchTrips sends the arrival date and time in the names SL v2 understands'
     url = new URL(u);
     return { ok: true, json: async () => ({ journeys: [] }) };
   };
-  await fetchTrips({ id: 'A' }, { id: 'B' }, new Date('2026-12-07T07:05:00Z'));
+  await fetchTrips({ id: 'A' }, { id: 'B' }, new Date('2026-12-07T07:05:00Z'), 1);
   assert.equal(url.searchParams.get('itd_date'), '20261207');
   assert.equal(url.searchParams.get('itd_time'), '0805');
   assert.equal(url.searchParams.get('itd_trip_date_time_dep_arr'), 'arr');
+  assert.equal(url.searchParams.get('max_changes'), '1');
 });
