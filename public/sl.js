@@ -42,8 +42,11 @@ export async function searchStops(query) {
     .map((l) => ({ id: l.id, name: l.disassembledName || l.name }));
 }
 
-/** Fetch journeys that arrive at `destination` no later than `arriveBy` (Date). */
-export async function fetchTrips(origin, destination, arriveBy) {
+/**
+ * Fetch journeys that arrive at `destination` no later than `arriveBy` (Date),
+ * with at most `maxChanges` changes (0-9, SL's default is 9).
+ */
+export async function fetchTrips(origin, destination, arriveBy, maxChanges = 9) {
   const { date, time } = stockholmDateTime(arriveBy);
   const data = await getJson('trips', {
     type_origin: 'any',
@@ -52,15 +55,17 @@ export async function fetchTrips(origin, destination, arriveBy) {
     name_destination: destination.id,
     calc_number_of_trips: '3',
     language: 'sv',
-    // Arrival-time search (standard EFA parameters used by SL's planner).
-    itdDate: date,
-    itdTime: time,
-    itdTripDateTimeDepArr: 'arr',
+    max_changes: String(maxChanges),
+    // Arrival-time search. Journey-planner v2 only understands the snake_case names;
+    // with any other spelling SL silently ignores them and returns trips leaving now.
+    itd_date: date,
+    itd_time: time,
+    itd_trip_date_time_dep_arr: 'arr',
   });
   return (data.journeys || []).map(toJourney).filter(Boolean);
 }
 
-/** Convert a raw API journey into { departure, arrival, lines }. */
+/** Convert a raw API journey into { departure, arrival, lines, legs }. */
 export function toJourney(raw) {
   const legs = raw.legs || [];
   if (!legs.length) return null;
@@ -70,15 +75,34 @@ export function toJourney(raw) {
   const dep = first.departureTimeEstimated || first.departureTimePlanned;
   const arr = last.arrivalTimeEstimated || last.arrivalTimePlanned;
   if (!dep || !arr) return null;
-  const lines = legs
-    .map((leg) => leg.transportation)
-    .filter((t) => t && (t.disassembledName || t.number || t.name))
-    .map((t) => {
-      const name = t.disassembledName || t.number || t.name;
-      return t.product?.name ? `${t.product.name} ${name}` : name;
-    });
-  return { departure: new Date(dep), arrival: new Date(arr), lines };
+  const rides = legs.map(toRide).filter(Boolean);
+  return { departure: new Date(dep), arrival: new Date(arr), lines: rides.map((r) => r.line), legs: rides };
 }
+
+// EFA product classes 99 and 100 are walking legs (e.g. between platforms at a change).
+const WALK_CLASSES = new Set([99, 100]);
+
+/** One vehicle leg: { line, product, from, to, departure, arrival }, or null for walking legs. */
+function toRide(leg) {
+  const t = leg.transportation;
+  if (!t || WALK_CLASSES.has(t.product?.class)) return null;
+  const name = t.disassembledName || t.number || t.name;
+  if (!name) return null;
+  const o = leg.origin || {};
+  const d = leg.destination || {};
+  const dep = o.departureTimeEstimated || o.departureTimePlanned;
+  const arr = d.arrivalTimeEstimated || d.arrivalTimePlanned;
+  return {
+    line: t.product?.name ? `${t.product.name} ${name}` : name,
+    product: t.product?.name || '',
+    from: stopName(o),
+    to: stopName(d),
+    departure: dep ? new Date(dep) : null,
+    arrival: arr ? new Date(arr) : null,
+  };
+}
+
+const stopName = (p) => p.parent?.disassembledName || p.disassembledName || p.name || '';
 
 export function stockholmDateTime(d) {
   const parts = Object.fromEntries(

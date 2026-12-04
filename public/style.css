@@ -17,7 +17,7 @@ header { display: flex; justify-content: space-between; align-items: center; }
 h1 { font-size: 1.8rem; margin: 20px 0 12px; }
 .card { background: var(--card); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
 label { display: block; font-weight: 600; margin-bottom: 6px; }
-input { font: inherit; padding: 10px; border-radius: 10px; border: 1px solid #c8ced6; width: 100%; background: var(--card); color: var(--text); }
+input, select { font: inherit; padding: 10px; border-radius: 10px; border: 1px solid #c8ced6; width: 100%; background: var(--card); color: var(--text); }
 .muted { color: var(--muted); }
 .error { color: #c62828; }
 .primary { font: inherit; font-weight: 600; width: 100%; padding: 14px; border: 0; border-radius: 12px; background: var(--blue); color: #fff; }
@@ -36,3 +36,12 @@ fieldset label { font-weight: 500; margin-bottom: 10px; }
 .suggestions { list-style: none; margin: 4px 0 0; padding: 0; }
 .suggestions li { padding: 10px; border-bottom: 1px solid #d0d5db55; cursor: pointer; }
 .chosen { margin: 6px 0 0; }
+.day-buttons { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.day-buttons button { font: inherit; font-weight: 600; padding: 12px 0; border-radius: 10px; border: 1px solid #c8ced6; background: var(--card); color: var(--text); }
+.day-buttons button[aria-pressed="true"] { background: var(--blue); border-color: var(--blue); color: #fff; }
+.day-buttons button:disabled { opacity: 0.4; }
+#school-start { margin: 10px 0 0; }
+.dialog-header { display: flex; justify-content: space-between; align-items: center; }
+.dialog-header h2 { margin: 0; }
+.small { font-size: 0.9rem; margin: 4px 0 14px; }
+.notice { background: #fff4e5; color: #8a4b00; border-radius: 12px; padding: 10px 14px; margin: 0 0 14px; }

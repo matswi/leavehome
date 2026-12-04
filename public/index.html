@@ -18,9 +18,17 @@
   </header>
 
   <main>
+    <p id="notice" class="notice" role="status" hidden></p>
     <section class="card">
-      <label for="school-start">Skolan börjar</label>
-      <input id="school-start" type="datetime-local">
+      <label id="day-label">Vilken dag?</label>
+      <div class="day-buttons" role="group" aria-labelledby="day-label">
+        <button type="button" data-day="1">Mån</button>
+        <button type="button" data-day="2">Tis</button>
+        <button type="button" data-day="3">Ons</button>
+        <button type="button" data-day="4">Tor</button>
+        <button type="button" data-day="5">Fre</button>
+      </div>
+      <p id="school-start" class="muted"></p>
     </section>
 
     <section class="card" id="result" aria-live="polite">
@@ -32,7 +40,11 @@
 
   <dialog id="settings">
     <form method="dialog" id="settings-form">
-      <h2>Inställningar</h2>
+      <div class="dialog-header">
+        <h2>Inställningar</h2>
+        <button type="button" id="close-settings" class="icon-button" aria-label="Stäng utan att spara">✕</button>
+      </div>
+      <p class="muted small">Inställningarna delas av alla som använder appen.</p>
 
       <fieldset>
         <legend>Hållplatser</legend>
@@ -51,10 +63,23 @@
       </fieldset>
 
       <fieldset>
-        <legend>Gångtid och marginal (minuter)</legend>
+        <legend>Tid till/från hållplats och marginal (minuter)</legend>
         <label>Hem → hållplats <input type="number" name="walkToStop" min="0" max="60"></label>
         <label>Hållplats → skolan <input type="number" name="walkToSchool" min="0" max="60"></label>
         <label>Marginal <input type="number" name="buffer" min="0" max="30"></label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Byten</legend>
+        <label>Max antal byten
+          <select name="maxChanges">
+            <option value="0">Inga byten</option>
+            <option value="1">1</option>
+            <option value="2">2</option>
+            <option value="3">3</option>
+            <option value="9">Hur många som helst</option>
+          </select>
+        </label>
       </fieldset>
 
       <fieldset>
@@ -66,7 +91,7 @@
         <label>Fredag <input type="time" name="start5"></label>
       </fieldset>
 
-      <button type="submit" class="primary">Spara</button>
+      <button type="submit" value="save" class="primary">Spara</button>
     </form>
   </dialog>
 
