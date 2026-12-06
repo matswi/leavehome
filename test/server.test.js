@@ -105,7 +105,7 @@ test('as an add-on, saving settings updates the Home Assistant sensors at once',
       HA_API_BASE: `http://127.0.0.1:${ha.address().port}/core/api`,
     });
     const reason = () =>
-      posted.filter((p) => p.url === '/core/api/states/sensor.dags_att_ga').at(-1)?.body.attributes.reason;
+      posted.filter((p) => p.url === '/core/api/states/sensor.time_to_leave').at(-1)?.body.attributes.reason;
     const waitFor = async (text) => {
       for (let i = 0; i < 50 && reason() !== text; i++) await new Promise((r) => setTimeout(r, 50));
       assert.equal(reason(), text);

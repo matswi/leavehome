@@ -155,7 +155,7 @@ http
     if (ingressOnly) console.log(`Home Assistant add-on: only ingress (${INGRESS_IP}) may connect`);
     else if (options) console.log('Home Assistant add-on: direct access allowed');
     if (options && options.publish_sensors !== false && process.env.SUPERVISOR_TOKEN) {
-      console.log('Home Assistant add-on: publishing sensor.dags_att_ga and binary_sensor.dags_att_ga_nu');
+      console.log('Home Assistant add-on: publishing sensor.time_to_leave and binary_sensor.time_to_leave_now');
       sensors = startSensors({
         settingsFile: SETTINGS_FILE,
         token: process.env.SUPERVISOR_TOKEN,

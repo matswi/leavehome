@@ -1,10 +1,10 @@
 configuration:
   publish_sensors:
     name: Publish sensors to Home Assistant
-    description: Create sensor.dags_att_ga (when to leave home) and binary_sensor.dags_att_ga_nu for use in automations.
+    description: Create sensor.time_to_leave (when to leave home) and binary_sensor.time_to_leave_now for use in automations.
   lead_minutes:
-    name: 'Minutes ahead for "Dags att gå nu"'
-    description: How many minutes before it is time to leave binary_sensor.dags_att_ga_nu turns on.
+    name: 'Minutes ahead for "Leave home now"'
+    description: How many minutes before it is time to leave binary_sensor.time_to_leave_now turns on.
   allow_direct_access:
     name: Allow direct access
     description: >-

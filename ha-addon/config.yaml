@@ -12,7 +12,7 @@ panel_icon: mdi:bus-school
 panel_title: Dags att gå
 # Everyone in the household should see the panel, not only admins.
 panel_admin: false
-# Lets the add-on publish sensor.dags_att_ga and binary_sensor.dags_att_ga_nu.
+# Lets the add-on publish sensor.time_to_leave and binary_sensor.time_to_leave_now.
 homeassistant_api: true
 watchdog: tcp://[HOST]:[PORT:8080]
 ports:

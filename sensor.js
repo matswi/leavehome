@@ -1,7 +1,7 @@
 // Publishes "time to leave home" to Home Assistant as two entities, using the same planning
 // logic as the app:
-//   sensor.dags_att_ga          timestamp: when to leave home for the next school start
-//   binary_sensor.dags_att_ga_nu on from `leadMinutes` before that time until it has passed
+//   sensor.time_to_leave          timestamp: when to leave home for the next school start
+//   binary_sensor.time_to_leave_now on from `leadMinutes` before that time until it has passed
 // Used by server.js when it runs as a Home Assistant add-on with homeassistant_api access.
 // Entities set through the REST API have no unique_id, so they can't be renamed in the UI and
 // disappear when Home Assistant restarts until the next update (at most a few minutes).
@@ -10,8 +10,8 @@ import { readFile } from 'node:fs/promises';
 import { fetchTrips as slFetchTrips } from './public/sl.js';
 import { buildPlan, mustArriveAtStop, nextSchoolStart } from './public/planner.js';
 
-export const SENSOR_ID = 'sensor.dags_att_ga';
-export const BINARY_SENSOR_ID = 'binary_sensor.dags_att_ga_nu';
+export const SENSOR_ID = 'sensor.time_to_leave';
+export const BINARY_SENSOR_ID = 'binary_sensor.time_to_leave_now';
 
 const MINUTE = 60_000;
 // Poll SL every minute in the hours before school starts, otherwise rarely.
@@ -33,7 +33,7 @@ const weekday = (d) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stoc
  * Pure, so it can be unit tested.
  */
 export function sensorStates({ plan = null, schoolStart = null, reason = null, now, leadMinutes }) {
-  const base = { friendly_name: 'Dags att gå', icon: 'mdi:walk' };
+  const base = { friendly_name: 'Leave home', icon: 'mdi:walk' };
   if (!plan) {
     return {
       [SENSOR_ID]: {
@@ -42,7 +42,7 @@ export function sensorStates({ plan = null, schoolStart = null, reason = null, n
       },
       [BINARY_SENSOR_ID]: {
         state: 'off',
-        attributes: { friendly_name: 'Dags att gå nu', icon: 'mdi:walk' },
+        attributes: { friendly_name: 'Leave home now', icon: 'mdi:walk' },
       },
     };
   }
@@ -73,7 +73,7 @@ export function sensorStates({ plan = null, schoolStart = null, reason = null, n
     [BINARY_SENSOR_ID]: {
       state: soon ? 'on' : 'off',
       attributes: {
-        friendly_name: 'Dags att gå nu',
+        friendly_name: 'Leave home now',
         icon: soon ? 'mdi:run-fast' : 'mdi:walk',
         minutes_left: minutesLeft,
         leave_at: iso(leaveHome),
