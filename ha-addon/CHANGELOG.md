@@ -3,6 +3,7 @@
 ## 1.2.1
 
 - The sensors update as soon as the settings are saved in the app, instead of at the next scheduled update (up to 15 minutes later).
+- New attributes on `sensor.dags_att_ga` for cards that should show a clock time: `leave_time`, `leave_day`, `departure_time`, `arrival_time` and `summary`. Card examples in the documentation.
 
 ## 1.2.0
 

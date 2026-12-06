@@ -23,6 +23,10 @@ const ERROR_INTERVAL = 5 * MINUTE;
 const DEFAULTS = { walkToStop: 5, walkToSchool: 5, buffer: 5, maxChanges: 1, startTimes: {} };
 
 const iso = (d) => (d ? d.toISOString() : null);
+// "07:40" and "måndag" in Stockholm time, for cards that show a clock time instead of "in 13 hours".
+const hhmm = (d) =>
+  d ? new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', hour: '2-digit', minute: '2-digit' }).format(d) : null;
+const weekday = (d) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm', weekday: 'long' }).format(d);
 
 /**
  * The two entity states for a plan (or for no plan, with `reason`).
@@ -52,6 +56,11 @@ export function sensorStates({ plan = null, schoolStart = null, reason = null, n
         ...base,
         device_class: 'timestamp',
         minutes_left: minutesLeft,
+        leave_time: hhmm(leaveHome),
+        leave_day: weekday(leaveHome),
+        departure_time: hhmm(journey.departure),
+        arrival_time: hhmm(plan.arriveSchool),
+        summary: `${weekday(leaveHome)} ${hhmm(leaveHome)}, ${journey.lines.join(', ')} ${hhmm(journey.departure)}`,
         departure: iso(journey.departure),
         arrival_at_stop: iso(journey.arrival),
         arrival_at_school: iso(plan.arriveSchool),

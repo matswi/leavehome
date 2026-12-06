@@ -85,6 +85,11 @@ test('publishes when to leave for the next school start', async () => {
   assert.equal(sensor.attributes.device_class, 'timestamp');
   assert.equal(sensor.attributes.minutes_left, 20);
   assert.deepEqual(sensor.attributes.lines, ['Buss 4']);
+  assert.equal(sensor.attributes.leave_time, '07:40');
+  assert.equal(sensor.attributes.leave_day, 'måndag');
+  assert.equal(sensor.attributes.departure_time, '07:45');
+  assert.equal(sensor.attributes.arrival_time, '08:10');
+  assert.equal(sensor.attributes.summary, 'måndag 07:40, Buss 4 07:45');
   assert.equal(lastPosted(BINARY_SENSOR_ID).state, 'off');
   assert.equal(posts.at(-1).auth, 'Bearer secret');
   assert.equal(delay, 60_000); // school starts within 3 hours: update every minute
