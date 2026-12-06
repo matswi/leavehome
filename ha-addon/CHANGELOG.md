@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0
+
+- Publishes `sensor.dags_att_ga` (when to leave home for the next school start, with real-time estimates from SL) and `binary_sensor.dags_att_ga_nu` (on a few minutes before it is time to leave).
+- New options: `publish_sensors` (on by default) and `lead_minutes` (default 5).
+
 ## 1.1.0
 
 - First version as a Home Assistant add-on: opens in the sidebar through ingress and keeps the shared settings in `/data`.

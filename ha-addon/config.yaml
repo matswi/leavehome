@@ -1,5 +1,5 @@
 name: Resa hemifrån
-version: "1.1.0"
+version: "1.2.0"
 slug: leavehome
 description: Visar när man ska gå hemifrån för att hinna till skolan med SL
 url: https://github.com/matswi/leavehome
@@ -12,6 +12,8 @@ panel_icon: mdi:bus-school
 panel_title: Dags att gå
 # Everyone in the household should see the panel, not only admins.
 panel_admin: false
+# Lets the add-on publish sensor.dags_att_ga and binary_sensor.dags_att_ga_nu.
+homeassistant_api: true
 watchdog: tcp://[HOST]:[PORT:8080]
 ports:
   # Off by default. Turn it on (and allow_direct_access) to use the app without logging in to HA.
@@ -19,6 +21,10 @@ ports:
 ports_description:
   8080/tcp: Direktåtkomst i hemnätverket utan HA-inloggning
 options:
+  publish_sensors: true
+  lead_minutes: 5
   allow_direct_access: false
 schema:
+  publish_sensors: bool
+  lead_minutes: int(1,60)
   allow_direct_access: bool

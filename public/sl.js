@@ -1,11 +1,13 @@
 // Client for SL Journey-planner v2 (Trafiklab). No API key required.
 // Docs: https://www.trafiklab.se/api/our-apis/sl/journey-planner-2/
 
+// Also imported by sensor.js on the server, where there is no window, CORS or localStorage.
 const DIRECT_BASE = 'https://journeyplanner.integration.sl.se/v2/';
+const IN_BROWSER = typeof window !== 'undefined';
 // Same-origin proxy (see server.js) used when the browser blocks direct calls (CORS).
-const PROXY_BASE = new URL('api/', location.href).href;
+const PROXY_BASE = IN_BROWSER ? new URL('api/', location.href).href : null;
 
-let base = localStorage.getItem('leavehome.apiBase') || DIRECT_BASE;
+let base = (IN_BROWSER && localStorage.getItem('leavehome.apiBase')) || DIRECT_BASE;
 
 async function getJson(path, params) {
   const tryBase = async (b) => {
@@ -19,7 +21,7 @@ async function getJson(path, params) {
     return await tryBase(base);
   } catch (err) {
     // A TypeError from fetch usually means CORS/network. Fall back to the proxy once.
-    if (err instanceof TypeError && base === DIRECT_BASE) {
+    if (IN_BROWSER && err instanceof TypeError && base === DIRECT_BASE) {
       const json = await tryBase(PROXY_BASE);
       base = PROXY_BASE;
       localStorage.setItem('leavehome.apiBase', base);
