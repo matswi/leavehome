@@ -7,12 +7,14 @@
 //
 // As a Home Assistant add-on (see ha-addon/), the Supervisor writes the add-on options to
 // /data/options.json (or OPTIONS_FILE). When that file exists, only Home Assistant's ingress
-// proxy may connect, unless the option allow_direct_access is true.
+// proxy may connect, unless the option allow_direct_access is true. With the Supervisor's token
+// (homeassistant_api in config.yaml) it also publishes "time to leave" sensors, see sensor.js.
 
 import http from 'node:http';
 import { readFile, writeFile, rename } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { startSensors } from './sensor.js';
 
 const PORT = process.env.PORT || 8080;
 const ROOT_DIR = fileURLToPath(new URL('.', import.meta.url));
@@ -149,4 +151,13 @@ http
     console.log(`leavehome running at http://localhost:${PORT}`);
     if (ingressOnly) console.log(`Home Assistant add-on: only ingress (${INGRESS_IP}) may connect`);
     else if (options) console.log('Home Assistant add-on: direct access allowed');
+    if (options && options.publish_sensors !== false && process.env.SUPERVISOR_TOKEN) {
+      console.log('Home Assistant add-on: publishing sensor.dags_att_ga and binary_sensor.dags_att_ga_nu');
+      startSensors({
+        settingsFile: SETTINGS_FILE,
+        token: process.env.SUPERVISOR_TOKEN,
+        apiBase: process.env.HA_API_BASE || 'http://supervisor/core/api',
+        leadMinutes: Number(options.lead_minutes) || 5,
+      });
+    }
   });

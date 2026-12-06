@@ -1,9 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-// sl.js reads location/localStorage at import time; provide minimal stubs.
-globalThis.location = { href: 'http://localhost/' };
-globalThis.localStorage = { getItem: () => null, setItem: () => {} };
+// No browser stubs: sl.js must also load in Node, where sensor.js uses it.
 const { toJourney, stockholmDateTime, fetchTrips } = await import('../public/sl.js');
 
 test('toJourney prefers real-time and lists lines', () => {
