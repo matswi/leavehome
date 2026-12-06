@@ -14,12 +14,41 @@ Tillägget räknar ut samma sak som appen och skickar det till Home Assistant, s
 
 | Entitet | Värde |
 | --- | --- |
-| `sensor.dags_att_ga` | Tidpunkten då man ska gå hemifrån inför nästa skolstart. Attribut: `minutes_left`, `departure` (avgång från hållplatsen), `arrival_at_school`, `school_start`, `lines`, `changes`. |
-| `binary_sensor.dags_att_ga_nu` | På de sista minuterna innan det är dags att gå (5 minuter som standard, ändras med **Minuter före**). |
+| `sensor.time_to_leave` | Tidpunkten då man ska gå hemifrån inför nästa skolstart. Attribut: `leave_time` (t.ex. "07:40"), `leave_day` ("måndag"), `departure_time`, `arrival_time`, `summary`, `minutes_left`, `lines`, `changes`, samt `departure`, `arrival_at_school` och `school_start` som fullständiga tidpunkter. |
+| `binary_sensor.time_to_leave_now` | På de sista minuterna innan det är dags att gå (5 minuter som standard, ändras med **Minuter före**). |
 
-Sensorerna uppdateras varje minut de tre sista timmarna före skolstart och var 15:e minut annars, med SL:s realtidsdata. Om något går fel (till exempel att SL inte svarar eller att hållplatser saknas) blir `sensor.dags_att_ga` `unknown` och attributet `reason` säger varför.
+Sensorerna uppdateras varje minut de tre sista timmarna före skolstart och var 15:e minut annars, med SL:s realtidsdata. Om något går fel (till exempel att SL inte svarar eller att hållplatser saknas) blir `sensor.time_to_leave` `unknown` och attributet `reason` säger varför.
 
 Sensorerna skapas via Home Assistants API och har därför inget unikt id: de går inte att byta namn på i gränssnittet, och efter en omstart av Home Assistant tar det upp till några minuter innan de är tillbaka.
+
+### Kort som visar klockslaget
+
+En sensor med tidpunkt visas som "om 13 timmar" i de flesta kort. Använd attributen för att visa klockslaget i stället.
+
+Ett tile-kort som visar till exempel "07:40":
+
+```yaml
+type: tile
+entity: sensor.time_to_leave
+state_content: leave_time
+```
+
+Med `state_content: summary` visas "måndag 07:40, Buss 4 07:45".
+
+Ett markdown-kort med hela resan:
+
+```yaml
+type: markdown
+content: >-
+  {% set s = 'sensor.time_to_leave' %}
+  {% if state_attr(s, 'leave_time') %}
+  ## Gå {{ state_attr(s, 'leave_day') }} {{ state_attr(s, 'leave_time') }}
+  {{ state_attr(s, 'lines') | join(', ') }} går {{ state_attr(s, 'departure_time') }},
+  framme vid skolan {{ state_attr(s, 'arrival_time') }}.
+  {% else %}
+  {{ state_attr(s, 'reason') }}
+  {% endif %}
+```
 
 ### Exempel: notis när det är dags att gå
 
@@ -27,16 +56,16 @@ Sensorerna skapas via Home Assistants API och har därför inget unikt id: de g�
 alias: Dags att gå till skolan
 triggers:
   - trigger: state
-    entity_id: binary_sensor.dags_att_ga_nu
+    entity_id: binary_sensor.time_to_leave_now
     to: "on"
 actions:
   - action: notify.notify
     data:
       title: Dags att gå!
       message: >-
-        Gå om {{ state_attr('sensor.dags_att_ga', 'minutes_left') }} min,
-        {{ state_attr('sensor.dags_att_ga', 'lines') | join(', ') }}
-        går {{ as_timestamp(state_attr('sensor.dags_att_ga', 'departure')) | timestamp_custom('%H:%M') }}.
+        Gå om {{ state_attr('sensor.time_to_leave', 'minutes_left') }} min,
+        {{ state_attr('sensor.time_to_leave', 'lines') | join(', ') }}
+        går {{ state_attr('sensor.time_to_leave', 'departure_time') }}.
 ```
 
 Byt `notify.notify` mot er egen notistjänst, till exempel `notify.mobile_app_<telefon>`.
@@ -45,7 +74,7 @@ Byt `notify.notify` mot er egen notistjänst, till exempel `notify.mobile_app_<t
 
 **Skicka sensorer till Home Assistant** (`publish_sensors`): på som standard. Stäng av om du inte vill ha sensorerna.
 
-**Minuter före** (`lead_minutes`): hur många minuter innan det är dags att gå som `binary_sensor.dags_att_ga_nu` slås på. Standard 5.
+**Minuter före** (`lead_minutes`): hur många minuter innan det är dags att gå som `binary_sensor.time_to_leave_now` slås på. Standard 5.
 
 
 **Tillåt direktåtkomst** (`allow_direct_access`): av som standard. Då når man bara appen via sidomenyn, inloggad i Home Assistant.

@@ -41,7 +41,7 @@ How it works:
 - The Home Assistant build context is only `ha-addon/`, so `ha-addon/Dockerfile` downloads the source of the GitHub tag that matches `version` in `ha-addon/config.yaml` (version `1.1.0` builds tag `v1.1.0`). Home Assistant builds the image on the device.
 - Settings are stored in `/data/settings.json`, which survives restarts and updates and is included in Home Assistant backups.
 - `server.js` reads `/data/options.json`. When it exists, only the ingress proxy (`172.30.32.2`) may connect, unless the add-on option `allow_direct_access` is on. Outside Home Assistant nothing changes.
-- With `homeassistant_api` access, `sensor.js` publishes `sensor.dags_att_ga` (when to leave home, a timestamp) and `binary_sensor.dags_att_ga_nu` (on `lead_minutes` before that) through the Supervisor's REST API proxy, using the same planning code as the app. It updates every minute in the three hours before school starts and every 15 minutes otherwise. See `ha-addon/DOCS.md` for an example automation.
+- With `homeassistant_api` access, `sensor.js` publishes `sensor.time_to_leave` (when to leave home, a timestamp) and `binary_sensor.time_to_leave_now` (on `lead_minutes` before that) through the Supervisor's REST API proxy, using the same planning code as the app. It updates every minute in the three hours before school starts and every 15 minutes otherwise. See `ha-addon/DOCS.md` for an example automation.
 - The frontend only uses relative URLs, which is what makes it work under the ingress path (`/api/hassio_ingress/<token>/`).
 
 Releasing a new version:

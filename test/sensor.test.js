@@ -85,6 +85,11 @@ test('publishes when to leave for the next school start', async () => {
   assert.equal(sensor.attributes.device_class, 'timestamp');
   assert.equal(sensor.attributes.minutes_left, 20);
   assert.deepEqual(sensor.attributes.lines, ['Buss 4']);
+  assert.equal(sensor.attributes.leave_time, '07:40');
+  assert.equal(sensor.attributes.leave_day, 'måndag');
+  assert.equal(sensor.attributes.departure_time, '07:45');
+  assert.equal(sensor.attributes.arrival_time, '08:10');
+  assert.equal(sensor.attributes.summary, 'måndag 07:40, Buss 4 07:45');
   assert.equal(lastPosted(BINARY_SENSOR_ID).state, 'off');
   assert.equal(posts.at(-1).auth, 'Bearer secret');
   assert.equal(delay, 60_000); // school starts within 3 hours: update every minute
@@ -158,4 +163,22 @@ test('a Home Assistant error is logged, not thrown', async () => {
 test('updates rarely when school is far away', () => {
   assert.equal(nextDelay(MONDAY('08:15'), new Date('2026-12-06T20:00:00+01:00')), 15 * 60_000);
   assert.equal(nextDelay(null, MONDAY('09:00')), 15 * 60_000);
+});
+
+test('refresh() updates right away with the new settings', async () => {
+  const file = join(dir, 'later.json');
+  const sensors = startSensors({
+    settingsFile: file,
+    token: 't',
+    apiBase,
+    now: () => MONDAY('07:20'),
+    fetchTrips: async () => [journey('07:45', '08:05')],
+  });
+  await sensors.refresh(); // joins the first update started by startSensors
+  assert.equal(lastPosted(SENSOR_ID).state, 'unknown');
+
+  await writeFile(file, JSON.stringify(SETTINGS));
+  await sensors.refresh();
+  sensors.stop();
+  assert.equal(lastPosted(SENSOR_ID).state, MONDAY('07:40').toISOString());
 });

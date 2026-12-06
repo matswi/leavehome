@@ -1,10 +1,10 @@
 configuration:
   publish_sensors:
     name: Skicka sensorer till Home Assistant
-    description: Skapa sensor.dags_att_ga (när det är dags att gå hemifrån) och binary_sensor.dags_att_ga_nu, som går att använda i automationer.
+    description: Skapa sensor.time_to_leave (när det är dags att gå hemifrån) och binary_sensor.time_to_leave_now, som går att använda i automationer.
   lead_minutes:
-    name: 'Minuter före för "Dags att gå nu"'
-    description: Hur många minuter innan det är dags att gå som binary_sensor.dags_att_ga_nu slås på.
+    name: 'Minuter före för "Leave home now"'
+    description: Hur många minuter innan det är dags att gå som binary_sensor.time_to_leave_now slås på.
   allow_direct_access:
     name: Tillåt direktåtkomst
     description: >-

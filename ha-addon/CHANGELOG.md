@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.1
+
+- Renamed the entities to `sensor.time_to_leave` ("Leave home") and `binary_sensor.time_to_leave_now` ("Leave home now"). The old `sensor.dags_att_ga` and `binary_sensor.dags_att_ga_nu` stop updating and disappear at the next Home Assistant restart; update dashboards and automations that use them.
+- The sensors update as soon as the settings are saved in the app, instead of at the next scheduled update (up to 15 minutes later).
+- New attributes on `sensor.dags_att_ga` for cards that should show a clock time: `leave_time`, `leave_day`, `departure_time`, `arrival_time` and `summary`. Card examples in the documentation.
+
 ## 1.2.0
 
 - Publishes `sensor.dags_att_ga` (when to leave home for the next school start, with real-time estimates from SL) and `binary_sensor.dags_att_ga_nu` (on a few minutes before it is time to leave).
