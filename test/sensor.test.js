@@ -159,3 +159,21 @@ test('updates rarely when school is far away', () => {
   assert.equal(nextDelay(MONDAY('08:15'), new Date('2026-12-06T20:00:00+01:00')), 15 * 60_000);
   assert.equal(nextDelay(null, MONDAY('09:00')), 15 * 60_000);
 });
+
+test('refresh() updates right away with the new settings', async () => {
+  const file = join(dir, 'later.json');
+  const sensors = startSensors({
+    settingsFile: file,
+    token: 't',
+    apiBase,
+    now: () => MONDAY('07:20'),
+    fetchTrips: async () => [journey('07:45', '08:05')],
+  });
+  await sensors.refresh(); // joins the first update started by startSensors
+  assert.equal(lastPosted(SENSOR_ID).state, 'unknown');
+
+  await writeFile(file, JSON.stringify(SETTINGS));
+  await sensors.refresh();
+  sensors.stop();
+  assert.equal(lastPosted(SENSOR_ID).state, MONDAY('07:40').toISOString());
+});

@@ -1,6 +1,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import http from 'node:http';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -85,4 +86,36 @@ test('as an add-on, allow_direct_access lets anyone connect', async () => {
   const OPTIONS_FILE = await writeOptions('options-open.json', { allow_direct_access: true });
   const open = await startServer({ OPTIONS_FILE });
   assert.equal((await fetch(`${open}/`)).status, 200);
+});
+
+test('as an add-on, saving settings updates the Home Assistant sensors at once', async () => {
+  const posted = [];
+  const ha = http.createServer(async (req, res) => {
+    let body = '';
+    for await (const chunk of req) body += chunk;
+    posted.push({ url: req.url, body: JSON.parse(body) });
+    res.end('{}');
+  });
+  await new Promise((resolve) => ha.listen(0, '127.0.0.1', resolve));
+  try {
+    const OPTIONS_FILE = await writeOptions('options-sensors.json', { publish_sensors: true, allow_direct_access: true });
+    const addon = await startServer({
+      OPTIONS_FILE,
+      SUPERVISOR_TOKEN: 'tok',
+      HA_API_BASE: `http://127.0.0.1:${ha.address().port}/core/api`,
+    });
+    const reason = () =>
+      posted.filter((p) => p.url === '/core/api/states/sensor.dags_att_ga').at(-1)?.body.attributes.reason;
+    const waitFor = async (text) => {
+      for (let i = 0; i < 50 && reason() !== text; i++) await new Promise((r) => setTimeout(r, 50));
+      assert.equal(reason(), text);
+    };
+    await waitFor('Hållplatser är inte inställda i appen');
+    // Stops but no school days: the sensor changes without calling SL.
+    const settings = { homeStop: { id: 'A', name: 'A' }, schoolStop: { id: 'B', name: 'B' }, startTimes: {} };
+    await fetch(`${addon}/settings`, { method: 'PUT', body: JSON.stringify(settings) });
+    await waitFor('Ingen skolstart är inställd');
+  } finally {
+    ha.close();
+  }
 });

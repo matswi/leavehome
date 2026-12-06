@@ -159,14 +159,40 @@ export function startSensors({
     return nextDelay(schoolStart, t, failed);
   }
 
+  let running = null;
+  let again = false;
+  let stopped = false;
+
+  // Runs one update and schedules the next. A call while an update runs queues one more.
   async function loop() {
-    const delay = await tick();
-    if (schedule) timer = setTimeout(loop, delay);
+    if (running) {
+      again = true;
+      return running;
+    }
+    clearTimeout(timer);
+    running = (async () => {
+      let delay;
+      do {
+        again = false;
+        delay = await tick();
+      } while (again);
+      if (schedule && !stopped) timer = setTimeout(loop, delay);
+    })();
+    try {
+      await running;
+    } finally {
+      running = null;
+    }
   }
 
   if (schedule) loop();
   return {
     tick,
-    stop: () => clearTimeout(timer),
+    // Update now instead of waiting, e.g. right after the settings were saved.
+    refresh: loop,
+    stop: () => {
+      stopped = true;
+      clearTimeout(timer);
+    },
   };
 }

@@ -48,6 +48,8 @@ async function loadOptions() {
 }
 
 const options = await loadOptions();
+// Set when the Home Assistant sensors run, so saving settings updates them right away.
+let sensors = null;
 const ingressOnly = options !== null && options.allow_direct_access !== true;
 
 function clientIp(req) {
@@ -115,6 +117,7 @@ async function settingsHandler(req, res) {
     await writeFile(tmp, JSON.stringify(data, null, 2));
     await rename(tmp, SETTINGS_FILE);
     res.writeHead(204).end();
+    sensors?.refresh();
   } catch (err) {
     console.error(err);
     res.writeHead(500).end();
@@ -153,7 +156,7 @@ http
     else if (options) console.log('Home Assistant add-on: direct access allowed');
     if (options && options.publish_sensors !== false && process.env.SUPERVISOR_TOKEN) {
       console.log('Home Assistant add-on: publishing sensor.dags_att_ga and binary_sensor.dags_att_ga_nu');
-      startSensors({
+      sensors = startSensors({
         settingsFile: SETTINGS_FILE,
         token: process.env.SUPERVISOR_TOKEN,
         apiBase: process.env.HA_API_BASE || 'http://supervisor/core/api',
