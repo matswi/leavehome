@@ -1,5 +1,4 @@
 node_modules/
-.wrangler/
 .DS_Store
 settings.json
 settings.json.tmp

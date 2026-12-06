@@ -1,0 +1,8 @@
+configuration:
+  allow_direct_access:
+    name: Tillåt direktåtkomst
+    description: >-
+      Låt vem som helst i hemnätverket öppna appen på port 8080 utan att logga in i
+      Home Assistant. Kräver också att porten slås på under Nätverk. Av som standard.
+network:
+  8080/tcp: Direktåtkomst i hemnätverket utan HA-inloggning
