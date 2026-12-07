@@ -8,6 +8,8 @@ Visar när det är dags att gå hemifrån för att hinna till skolan med SL i ti
 
 Hållplatser, tid till och från hållplatserna, marginal, max antal byten, minsta tid för varje byte och skolstart per veckodag ställs in i appen under kugghjulet. Inställningarna sparas i Home Assistant och delas av alla som använder appen. De följer med i Home Assistants backuper.
 
+Med en minsta tid för varje byte söker appen först fram rutten och sedan varje delsträcka för sig, bakifrån. Sista delsträckan ska vara framme i tid till skolan och varje tidigare delsträcka minst så många minuter före nästa avgång. Det blir några fler anrop till SL.
+
 ## Sensorer
 
 Tillägget räknar ut samma sak som appen och skickar det till Home Assistant, så att det går att använda i automationer och på instrumentpanelen:

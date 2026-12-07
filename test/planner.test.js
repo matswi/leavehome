@@ -94,41 +94,88 @@ test('says when only the change time rules out every journey', () => {
   assert.throws(() => buildPlan([tight], at('08:15'), { ...s, minChangeTime: 4 }), /minst 4 min för varje byte/);
 });
 
-test('planJourney searches earlier when every journey found has too short changes', async () => {
-  const requests = [];
-  // SL returns the 3 journeys arriving closest to arriveBy; only an early one has a 10 min change.
-  const pages = [
-    [withChange('07:48', '07:55', '07:57', '08:05'), withChange('07:40', '07:47', '07:49', '07:58'), withChange('07:33', '07:40', '07:42', '07:50')],
-    [withChange('07:25', '07:32', '07:35', '07:45'), withChange('07:15', '07:22', '07:32', '07:40')],
-  ];
-  const fetchTrips = async (arriveBy) => {
-    requests.push(arriveBy);
-    return pages[requests.length - 1] || [];
+const stop = (id) => ({ id, name: id });
+const home = stop('Hemma');
+const school = stop('Skolan');
+const sp = { ...s, homeStop: home, schoolStop: school, maxChanges: 1 };
+const leg = (from, to, dep, arr, line) => ({ line, from, to, fromId: from, toId: to, departure: at(dep), arrival: at(arr) });
+const trip = (...legs) => ({ departure: legs[0].departure, arrival: legs.at(-1).arrival, lines: legs.map((l) => l.line), legs });
+
+// A fake SL: the full route returns only the tightest journey, leg searches return departures from a timetable.
+function fakeSl(timetable, route) {
+  const calls = [];
+  const fetchTrips = async (origin, destination, arriveBy, maxChanges) => {
+    calls.push({ from: origin.id, to: destination.id, arriveBy, maxChanges });
+    if (origin.id === 'Hemma' && destination.id === 'Skolan') return route;
+    const legs = (timetable[`${origin.id}-${destination.id}`] || [])
+      .map(([dep, arr, line]) => leg(origin.id, destination.id, dep, arr, line))
+      .filter((l) => l.arrival <= arriveBy)
+      .slice(-3); // SL gives at most 3, the latest ones
+    return legs.map((l) => trip(l));
   };
-  const plan = await planJourney(fetchTrips, at('08:15'), { ...s, minChangeTime: 10 });
-  assert.deepEqual(plan.journey.departure, at('07:15'));
-  assert.deepEqual(requests, [at('08:06'), at('07:49')]); // second request: just before the earliest arrival
+  return { fetchTrips, calls };
+}
+
+const timetable = {
+  // Buss 1 every 10 min, Tunnelbana 17 every 5 min.
+  'Hemma-Byte': [['07:20', '07:30', 'Buss 1'], ['07:30', '07:40', 'Buss 1'], ['07:40', '07:50', 'Buss 1'], ['07:50', '08:00', 'Buss 1']],
+  'Byte-Skolan': [['07:42', '07:52', 'Tunnelbana 17'], ['07:47', '07:57', 'Tunnelbana 17'], ['07:52', '08:02', 'Tunnelbana 17'], ['07:57', '08:07', 'Tunnelbana 17']],
+};
+const tightRoute = [trip(leg('Hemma', 'Byte', '07:40', '07:50', 'Buss 1'), leg('Byte', 'Skolan', '07:52', '08:02', 'Tunnelbana 17'))];
+
+test('planJourney searches each leg backwards to get the minimum change time', async () => {
+  const { fetchTrips, calls } = fakeSl(timetable, tightRoute);
+  const plan = await planJourney(fetchTrips, at('08:15'), { ...sp, minChangeTime: 10 });
+  // Must be at Skolan by 08:06: Tunnelbana 07:52–08:02. Bus must arrive by 07:42: Buss 07:30–07:40.
+  assert.deepEqual(plan.journey.legs.map((l) => [l.departure, l.line]), [[at('07:30'), 'Buss 1'], [at('07:52'), 'Tunnelbana 17']]);
+  assert.deepEqual(changeTimes(plan.journey), [12]);
+  assert.deepEqual(plan.leaveHome, at('07:24'));
+  assert.deepEqual(plan.arriveSchool, at('08:06'));
+  assert.deepEqual(calls, [
+    { from: 'Hemma', to: 'Skolan', arriveBy: at('08:06'), maxChanges: 1 },
+    { from: 'Byte', to: 'Skolan', arriveBy: at('08:06'), maxChanges: 0 },
+    { from: 'Hemma', to: 'Byte', arriveBy: at('07:42'), maxChanges: 0 },
+  ]);
+});
+
+test('planJourney handles two changes', async () => {
+  const route = [trip(
+    leg('Hemma', 'A', '07:30', '07:40', 'Buss 1'),
+    leg('A', 'B', '07:41', '07:50', 'Pendeltåg 40'),
+    leg('B', 'Skolan', '07:51', '08:00', 'Buss 2'),
+  )];
+  const tt = {
+    'Hemma-A': [['07:10', '07:20', 'Buss 1'], ['07:20', '07:30', 'Buss 1'], ['07:30', '07:40', 'Buss 1']],
+    'A-B': [['07:26', '07:35', 'Pendeltåg 40'], ['07:41', '07:50', 'Pendeltåg 40']],
+    'B-Skolan': [['07:51', '08:00', 'Buss 2']],
+  };
+  const { fetchTrips } = fakeSl(tt, route);
+  const plan = await planJourney(fetchTrips, at('08:15'), { ...sp, minChangeTime: 5 });
+  // Buss 2 07:51 → Pendeltåg must arrive by 07:46: 07:26. → Buss 1 must arrive by 07:21: 07:10.
+  assert.deepEqual(plan.journey.legs.map((l) => l.departure), [at('07:10'), at('07:26'), at('07:51')]);
+  assert.deepEqual(plan.journey.lines, ['Buss 1', 'Pendeltåg 40', 'Buss 2']);
 });
 
 test('planJourney asks SL once when there is no minimum change time', async () => {
-  let calls = 0;
-  const fetchTrips = async () => {
-    calls++;
-    return [journey('08:00', '08:10')];
-  };
-  await assert.rejects(planJourney(fetchTrips, at('08:15'), s), PlannerError);
-  assert.equal(calls, 1);
+  const { fetchTrips, calls } = fakeSl(timetable, tightRoute);
+  const plan = await planJourney(fetchTrips, at('08:15'), sp);
+  assert.deepEqual(plan.journey.departure, at('07:40'));
+  assert.equal(calls.length, 1);
 });
 
-test('planJourney gives up after a few requests', async () => {
-  let calls = 0;
-  let t = 8 * 60;
-  const fetchTrips = async () => {
-    calls++;
-    t -= 10;
-    const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-    return [withChange(hhmm(t - 8), hhmm(t - 5), hhmm(t - 4), hhmm(t))]; // always a 1 min change
-  };
-  await assert.rejects(planJourney(fetchTrips, at('08:15'), { ...s, minChangeTime: 10 }), /minst 10 min/);
-  assert.equal(calls, 5);
+test('planJourney asks SL once when the journey found already has long enough changes', async () => {
+  const { fetchTrips, calls } = fakeSl(timetable, tightRoute);
+  const plan = await planJourney(fetchTrips, at('08:15'), { ...sp, minChangeTime: 2 });
+  assert.deepEqual(plan.journey.departure, at('07:40'));
+  assert.equal(calls.length, 1);
+});
+
+test('planJourney says which leg has no departure early enough', async () => {
+  const { fetchTrips } = fakeSl({ 'Byte-Skolan': timetable['Byte-Skolan'], 'Hemma-Byte': [['07:40', '07:50', 'Buss 1']] }, tightRoute);
+  await assert.rejects(planJourney(fetchTrips, at('08:15'), { ...sp, minChangeTime: 10 }), /Hemma → Byte.*minst 10 min/);
+});
+
+test('planJourney reports when nothing arrives in time', async () => {
+  const { fetchTrips } = fakeSl({}, [journey('08:00', '08:10')]);
+  await assert.rejects(planJourney(fetchTrips, at('08:15'), { ...sp, minChangeTime: 10 }), /hinner fram i tid/);
 });

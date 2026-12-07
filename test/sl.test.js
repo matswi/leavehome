@@ -76,3 +76,17 @@ test('fetchTrips sends the arrival date and time in the names SL v2 understands'
   assert.equal(url.searchParams.get('itd_trip_date_time_dep_arr'), 'arr');
   assert.equal(url.searchParams.get('max_changes'), '1');
 });
+
+test('toJourney keeps the stop ids of each ride so a leg can be searched alone', () => {
+  const j = toJourney({
+    legs: [
+      {
+        origin: { id: '9022001000009182001', type: 'platform', departureTimePlanned: '2026-12-07T06:40:00Z', parent: { id: '9021001000009182000', type: 'stop', disassembledName: 'Stocksund' } },
+        destination: { id: '9022001000009220002', arrivalTimePlanned: '2026-12-07T06:52:00Z' },
+        transportation: { disassembledName: '27', product: { name: 'Roslagsbanan', class: 4 } },
+      },
+    ],
+  });
+  assert.equal(j.legs[0].fromId, '9021001000009182000'); // the stop, not the platform
+  assert.equal(j.legs[0].toId, '9022001000009220002'); // no parent stop: own id
+});
