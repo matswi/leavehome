@@ -34,6 +34,28 @@ export function buildPlan(journeys, schoolStart, s) {
 }
 
 /**
+ * Find a plan, asking SL for earlier journeys when a minimum change time rules out the ones
+ * found so far. SL only returns 3 journeys per request, all arriving close to the deadline.
+ * `fetchTrips(arriveBy)` returns journeys arriving no later than `arriveBy`.
+ */
+export async function planJourney(fetchTrips, schoolStart, s, maxRequests = 5) {
+  let arriveBy = mustArriveAtStop(schoolStart, s);
+  const journeys = [];
+  for (let i = 1; ; i++) {
+    const found = await fetchTrips(arriveBy);
+    journeys.push(...found);
+    try {
+      return buildPlan(journeys, schoolStart, s);
+    } catch (err) {
+      // Only an unmet change time is worth searching earlier for.
+      if (!(err instanceof PlannerError) || !s.minChangeTime || !found.length || i >= maxRequests) throw err;
+      const earliest = Math.min(...found.map((j) => j.arrival.getTime()));
+      arriveBy = new Date(earliest - 60_000);
+    }
+  }
+}
+
+/**
  * Minutes between arriving with one vehicle and departing with the next, one entry per change.
  * Includes any walk between platforms. Changes with unknown times are left out.
  */
