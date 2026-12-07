@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.1
+
+- Fix "SL svarade 400": ask SL for 3 journeys again, as before 1.3.0.
+
 ## 1.3.0
 
 - New setting in the app: minimum time for each change (minutes, 0 = no limit). Journeys with a shorter change are skipped, and the app shows how many minutes each change gives.
