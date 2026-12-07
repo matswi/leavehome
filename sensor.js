@@ -8,7 +8,7 @@
 
 import { readFile } from 'node:fs/promises';
 import { fetchTrips as slFetchTrips } from './public/sl.js';
-import { buildPlan, changeTimes, mustArriveAtStop, nextSchoolStart } from './public/planner.js';
+import { changeTimes, nextSchoolStart, planJourney } from './public/planner.js';
 
 export const SENSOR_ID = 'sensor.time_to_leave';
 export const BINARY_SENSOR_ID = 'binary_sensor.time_to_leave_now';
@@ -148,8 +148,11 @@ export function startSensors({
           states = sensorStates({ reason: 'Ingen skolstart är inställd', now: t, leadMinutes });
         } else {
           try {
-            const journeys = await fetchTrips(s.homeStop, s.schoolStop, mustArriveAtStop(schoolStart, s), s.maxChanges);
-            const plan = buildPlan(journeys, schoolStart, s);
+            const plan = await planJourney(
+              (arriveBy) => fetchTrips(s.homeStop, s.schoolStop, arriveBy, s.maxChanges),
+              schoolStart,
+              s,
+            );
             states = sensorStates({ plan, now: t, leadMinutes });
           } catch (err) {
             failed = true;

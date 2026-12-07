@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.2
+
+- Minimum change time now searches earlier journeys (up to 5 requests to SL) when the latest ones have too short changes, instead of giving up after SL's first 3.
+
 ## 1.3.1
 
 - Fix "SL svarade 400": ask SL for 3 journeys again, as before 1.3.0.

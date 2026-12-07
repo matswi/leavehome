@@ -1,5 +1,5 @@
 import { searchStops, fetchTrips } from './sl.js';
-import { buildPlan, mustArriveAtStop, nextSchoolStart, nextSchoolStartOn, isoWeekdayOf } from './planner.js';
+import { planJourney, nextSchoolStart, nextSchoolStartOn, isoWeekdayOf } from './planner.js';
 
 const STORAGE_KEY = 'leavehome.settings';
 const DEFAULTS = {
@@ -138,8 +138,11 @@ async function refresh() {
   const id = ++requestId;
   result.innerHTML = '<p class="muted">Hämtar avgångar från SL …</p>';
   try {
-    const journeys = await fetchTrips(settings.homeStop, settings.schoolStop, mustArriveAtStop(schoolStart, settings), settings.maxChanges);
-    const plan = buildPlan(journeys, schoolStart, settings);
+    const plan = await planJourney(
+      (arriveBy) => fetchTrips(settings.homeStop, settings.schoolStop, arriveBy, settings.maxChanges),
+      schoolStart,
+      settings,
+    );
     if (id !== requestId) return; // a newer request has started
     result.innerHTML = `
       <p class="leave-label">Gå hemifrån senast</p>

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildPlan, changeTimes, mustArriveAtStop, nextSchoolStart, nextSchoolStartOn, PlannerError } from '../public/planner.js';
+import { buildPlan, changeTimes, planJourney, mustArriveAtStop, nextSchoolStart, nextSchoolStartOn, PlannerError } from '../public/planner.js';
 
 const s = { walkToStop: 6, walkToSchool: 4, buffer: 5 };
 const at = (hhmm) => new Date(`2026-12-02T${hhmm}:00`);
@@ -92,4 +92,43 @@ test('skips journeys with too short changes', () => {
 test('says when only the change time rules out every journey', () => {
   const tight = withChange('07:48', '07:55', '07:57', '08:05');
   assert.throws(() => buildPlan([tight], at('08:15'), { ...s, minChangeTime: 4 }), /minst 4 min för varje byte/);
+});
+
+test('planJourney searches earlier when every journey found has too short changes', async () => {
+  const requests = [];
+  // SL returns the 3 journeys arriving closest to arriveBy; only an early one has a 10 min change.
+  const pages = [
+    [withChange('07:48', '07:55', '07:57', '08:05'), withChange('07:40', '07:47', '07:49', '07:58'), withChange('07:33', '07:40', '07:42', '07:50')],
+    [withChange('07:25', '07:32', '07:35', '07:45'), withChange('07:15', '07:22', '07:32', '07:40')],
+  ];
+  const fetchTrips = async (arriveBy) => {
+    requests.push(arriveBy);
+    return pages[requests.length - 1] || [];
+  };
+  const plan = await planJourney(fetchTrips, at('08:15'), { ...s, minChangeTime: 10 });
+  assert.deepEqual(plan.journey.departure, at('07:15'));
+  assert.deepEqual(requests, [at('08:06'), at('07:49')]); // second request: just before the earliest arrival
+});
+
+test('planJourney asks SL once when there is no minimum change time', async () => {
+  let calls = 0;
+  const fetchTrips = async () => {
+    calls++;
+    return [journey('08:00', '08:10')];
+  };
+  await assert.rejects(planJourney(fetchTrips, at('08:15'), s), PlannerError);
+  assert.equal(calls, 1);
+});
+
+test('planJourney gives up after a few requests', async () => {
+  let calls = 0;
+  let t = 8 * 60;
+  const fetchTrips = async () => {
+    calls++;
+    t -= 10;
+    const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+    return [withChange(hhmm(t - 8), hhmm(t - 5), hhmm(t - 4), hhmm(t))]; // always a 1 min change
+  };
+  await assert.rejects(planJourney(fetchTrips, at('08:15'), { ...s, minChangeTime: 10 }), /minst 10 min/);
+  assert.equal(calls, 5);
 });
