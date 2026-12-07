@@ -7,9 +7,9 @@ The user interface is in Swedish ("Dags att gå"); code and docs are in English.
 
 1. School start (e.g. 08:15) minus the time from the stop to school (walking, cycling or by car) minus a safety buffer gives the latest arrival time at the stop near school.
 2. The app asks [SL Journey-planner v2](https://www.trafiklab.se/api/our-apis/sl/journey-planner-2/) for journeys arriving no later than that (real-time estimates are used when available).
-3. It picks the journey that departs latest but still makes it, and subtracts the time from home to the stop. That is when to leave home.
+3. It skips journeys where a change is shorter than the minimum change time, picks the one that departs latest but still makes it, and subtracts the time from home to the stop. That is when to leave home.
 
-Settings (home stop, school stop, time to/from the stops, buffer, max changes and school start per weekday) are shared: `server.js` stores them in `settings.json` (or the path in `SETTINGS_FILE`), so everyone using the same server sees the same settings. There is no login, so anyone who can reach the server can change them; fine on a home network, but don't expose `server.js` to the internet as is. Each browser also keeps a copy in `localStorage`, used if the server can't be reached. No account and no API key are needed.
+Settings (home stop, school stop, time to/from the stops, buffer, max changes, minimum time for each change and school start per weekday) are shared: `server.js` stores them in `settings.json` (or the path in `SETTINGS_FILE`), so everyone using the same server sees the same settings. There is no login, so anyone who can reach the server can change them; fine on a home network, but don't expose `server.js` to the internet as is. Each browser also keeps a copy in `localStorage`, used if the server can't be reached. No account and no API key are needed.
 
 ## Run locally
 

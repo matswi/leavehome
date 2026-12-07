@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildPlan, mustArriveAtStop, nextSchoolStart, nextSchoolStartOn, PlannerError } from '../public/planner.js';
+import { buildPlan, changeTimes, mustArriveAtStop, nextSchoolStart, nextSchoolStartOn, PlannerError } from '../public/planner.js';
 
 const s = { walkToStop: 6, walkToSchool: 4, buffer: 5 };
 const at = (hhmm) => new Date(`2026-12-02T${hhmm}:00`);
@@ -63,4 +63,33 @@ test('chosen weekday earlier in the week gives next week', () => {
 
 test('chosen weekday without start time gives null', () => {
   assert.equal(nextSchoolStartOn(6, weekdays, at('07:00')), null);
+});
+
+const ride = (dep, arr) => ({ departure: at(dep), arrival: at(arr) });
+const withChange = (dep1, arr1, dep2, arr2) => ({
+  departure: at(dep1),
+  arrival: at(arr2),
+  lines: ['Buss 1', 'Tunnelbana 17'],
+  legs: [ride(dep1, arr1), ride(dep2, arr2)],
+});
+
+test('changeTimes lists the minutes for each change', () => {
+  assert.deepEqual(changeTimes(withChange('07:40', '07:50', '07:53', '08:00')), [3]);
+  assert.deepEqual(changeTimes(journey('07:40', '08:00')), []);
+  const unknown = { legs: [{ departure: at('07:40'), arrival: null }, ride('07:53', '08:00')] };
+  assert.deepEqual(changeTimes(unknown), []);
+});
+
+test('skips journeys with too short changes', () => {
+  const tight = withChange('07:48', '07:55', '07:57', '08:05'); // 2 min change
+  const roomy = withChange('07:40', '07:47', '07:52', '08:00'); // 5 min change
+  const plan = buildPlan([tight, roomy], at('08:15'), { ...s, minChangeTime: 4 });
+  assert.equal(plan.journey, roomy);
+  // Without the setting the later, tighter journey wins as before.
+  assert.equal(buildPlan([tight, roomy], at('08:15'), s).journey, tight);
+});
+
+test('says when only the change time rules out every journey', () => {
+  const tight = withChange('07:48', '07:55', '07:57', '08:05');
+  assert.throws(() => buildPlan([tight], at('08:15'), { ...s, minChangeTime: 4 }), /minst 4 min för varje byte/);
 });

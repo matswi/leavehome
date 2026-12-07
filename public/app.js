@@ -9,6 +9,7 @@ const DEFAULTS = {
   walkToSchool: 5,
   buffer: 5,
   maxChanges: 1,
+  minChangeTime: 0,
   startTimes: { 1: '08:15', 2: '08:15', 3: '08:15', 4: '08:15', 5: '08:15' },
 };
 
@@ -108,7 +109,8 @@ function rideSteps(journey, schoolStopName) {
       const dep = r.departure ? fmtTime(r.departure) : '';
       const arr = r.arrival ? `<br><span class="muted">framme ${fmtTime(r.arrival)} ${escapeHtml(r.to)}</span>` : '';
       const verb = i === 0 ? 'avgår' : 'byte till';
-      return `<li>${productIcon(r.product)} ${dep} ${verb} ${escapeHtml(r.line)} från ${escapeHtml(r.from)}${arr}</li>`;
+      const gap = i > 0 && r.departure && rides[i - 1].arrival ? ` <span class="muted">(${Math.round((r.departure - rides[i - 1].arrival) / 60_000)} min att byta)</span>` : '';
+      return `<li>${productIcon(r.product)} ${dep} ${verb} ${escapeHtml(r.line)} från ${escapeHtml(r.from)}${gap}${arr}</li>`;
     })
     .join('');
 }
@@ -170,6 +172,7 @@ function fillSettingsForm() {
   form.walkToSchool.value = settings.walkToSchool;
   form.buffer.value = settings.buffer;
   form.maxChanges.value = String(settings.maxChanges);
+  form.minChangeTime.value = settings.minChangeTime;
   for (let d = 1; d <= 5; d++) form[`start${d}`].value = settings.startTimes[d] || '';
   document.querySelectorAll('.stop-picker').forEach(renderChosen);
 }
@@ -223,6 +226,7 @@ $('#settings-form').addEventListener('submit', (event) => {
   draft.walkToSchool = num(form.walkToSchool.value, DEFAULTS.walkToSchool);
   draft.buffer = num(form.buffer.value, DEFAULTS.buffer);
   draft.maxChanges = num(form.maxChanges.value, DEFAULTS.maxChanges);
+  draft.minChangeTime = num(form.minChangeTime.value, DEFAULTS.minChangeTime);
   draft.startTimes = {};
   for (let d = 1; d <= 5; d++) {
     const v = form[`start${d}`].value;

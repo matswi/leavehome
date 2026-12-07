@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.0
+
+- New setting in the app: minimum time for each change (minutes, 0 = no limit). Journeys with a shorter change are skipped, and the app shows how many minutes each change gives.
+- `sensor.time_to_leave` has a new attribute `change_minutes` with the minutes for each change.
+
 ## 1.2.1
 
 - Renamed the entities to `sensor.time_to_leave` ("Leave home") and `binary_sensor.time_to_leave_now` ("Leave home now"). The old `sensor.dags_att_ga` and `binary_sensor.dags_att_ga_nu` stop updating and disappear at the next Home Assistant restart; update dashboards and automations that use them.
