@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.3
+
+- Minimum change time now works when SL only offers the tightest change: after a normal search for the route, each leg is searched on its own from the last one backwards, so every leg must arrive at least the minimum change time before the next one departs. With 0 minutes only the normal search is made, as before.
+
 ## 1.3.2
 
 - Minimum change time now searches earlier journeys (up to 5 requests to SL) when the latest ones have too short changes, instead of giving up after SL's first 3.

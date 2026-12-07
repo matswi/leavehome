@@ -85,7 +85,10 @@ export function toJourney(raw) {
 // EFA product classes 99 and 100 are walking legs (e.g. between platforms at a change).
 const WALK_CLASSES = new Set([99, 100]);
 
-/** One vehicle leg: { line, product, from, to, departure, arrival }, or null for walking legs. */
+/**
+ * One vehicle leg: { line, product, from, to, fromId, toId, departure, arrival }, or null for walking legs.
+ * fromId/toId are stop ids that can be passed back to fetchTrips to search just this leg.
+ */
 function toRide(leg) {
   const t = leg.transportation;
   if (!t || WALK_CLASSES.has(t.product?.class)) return null;
@@ -100,12 +103,17 @@ function toRide(leg) {
     product: t.product?.name || '',
     from: stopName(o),
     to: stopName(d),
+    fromId: stopId(o),
+    toId: stopId(d),
     departure: dep ? new Date(dep) : null,
     arrival: arr ? new Date(arr) : null,
   };
 }
 
 const stopName = (p) => p.parent?.disassembledName || p.disassembledName || p.name || '';
+// Legs start and end at a platform; its parent is the stop. Search by the stop so that any
+// platform there is fine.
+const stopId = (p) => (p.parent?.type === 'stop' && p.parent.id) || p.id || null;
 
 export function stockholmDateTime(d) {
   const parts = Object.fromEntries(

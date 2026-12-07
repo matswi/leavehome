@@ -139,7 +139,7 @@ async function refresh() {
   result.innerHTML = '<p class="muted">Hämtar avgångar från SL …</p>';
   try {
     const plan = await planJourney(
-      (arriveBy) => fetchTrips(settings.homeStop, settings.schoolStop, arriveBy, settings.maxChanges),
+      fetchTrips,
       schoolStart,
       settings,
     );

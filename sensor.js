@@ -149,7 +149,7 @@ export function startSensors({
         } else {
           try {
             const plan = await planJourney(
-              (arriveBy) => fetchTrips(s.homeStop, s.schoolStop, arriveBy, s.maxChanges),
+              fetchTrips,
               schoolStart,
               s,
             );
