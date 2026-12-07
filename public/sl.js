@@ -55,8 +55,8 @@ export async function fetchTrips(origin, destination, arriveBy, maxChanges = 9) 
     name_origin: origin.id,
     type_destination: 'any',
     name_destination: destination.id,
-    // Ask for a few more than we show, since journeys with too short changes are skipped.
-    calc_number_of_trips: '6',
+    // SL answers 400 to more than 3 (seen with 6 in version 1.3.0).
+    calc_number_of_trips: '3',
     language: 'sv',
     max_changes: String(maxChanges),
     // Arrival-time search. Journey-planner v2 only understands the snake_case names;
