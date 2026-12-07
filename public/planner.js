@@ -17,8 +17,13 @@ export function mustArriveAtStop(schoolStart, s) {
  */
 export function buildPlan(journeys, schoolStart, s) {
   const deadline = mustArriveAtStop(schoolStart, s);
-  const ok = journeys.filter((j) => j.arrival <= deadline);
-  if (!ok.length) throw new PlannerError('Hittade ingen resa som hinner fram i tid.');
+  const inTime = journeys.filter((j) => j.arrival <= deadline);
+  if (!inTime.length) throw new PlannerError('Hittade ingen resa som hinner fram i tid.');
+  const minChange = s.minChangeTime || 0;
+  const ok = inTime.filter((j) => changeTimes(j).every((m) => m >= minChange));
+  if (!ok.length) {
+    throw new PlannerError(`Hittade ingen resa i tid med minst ${minChange} min för varje byte.`);
+  }
   const best = ok.reduce((a, b) => (b.departure > a.departure ? b : a));
   return {
     journey: best,
@@ -26,6 +31,21 @@ export function buildPlan(journeys, schoolStart, s) {
     leaveHome: new Date(best.departure.getTime() - s.walkToStop * 60_000),
     arriveSchool: new Date(best.arrival.getTime() + s.walkToSchool * 60_000),
   };
+}
+
+/**
+ * Minutes between arriving with one vehicle and departing with the next, one entry per change.
+ * Includes any walk between platforms. Changes with unknown times are left out.
+ */
+export function changeTimes(journey) {
+  const rides = journey.legs || [];
+  const times = [];
+  for (let i = 1; i < rides.length; i++) {
+    const arr = rides[i - 1].arrival;
+    const dep = rides[i].departure;
+    if (arr && dep) times.push(Math.round((dep - arr) / 60_000));
+  }
+  return times;
 }
 
 /**

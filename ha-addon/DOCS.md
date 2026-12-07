@@ -6,7 +6,7 @@ Visar när det är dags att gå hemifrån för att hinna till skolan med SL i ti
 
 Öppna **Dags att gå** i Home Assistants sidomeny, på datorn eller i Home Assistant-appen på telefonen. Alla med ett konto i Home Assistant ser panelen, inte bara administratörer.
 
-Hållplatser, tid till och från hållplatserna, marginal, max antal byten och skolstart per veckodag ställs in i appen under kugghjulet. Inställningarna sparas i Home Assistant och delas av alla som använder appen. De följer med i Home Assistants backuper.
+Hållplatser, tid till och från hållplatserna, marginal, max antal byten, minsta tid för varje byte och skolstart per veckodag ställs in i appen under kugghjulet. Inställningarna sparas i Home Assistant och delas av alla som använder appen. De följer med i Home Assistants backuper.
 
 ## Sensorer
 
@@ -14,7 +14,7 @@ Tillägget räknar ut samma sak som appen och skickar det till Home Assistant, s
 
 | Entitet | Värde |
 | --- | --- |
-| `sensor.time_to_leave` | Tidpunkten då man ska gå hemifrån inför nästa skolstart. Attribut: `leave_time` (t.ex. "07:40"), `leave_day` ("måndag"), `departure_time`, `arrival_time`, `summary`, `minutes_left`, `lines`, `changes`, samt `departure`, `arrival_at_school` och `school_start` som fullständiga tidpunkter. |
+| `sensor.time_to_leave` | Tidpunkten då man ska gå hemifrån inför nästa skolstart. Attribut: `leave_time` (t.ex. "07:40"), `leave_day` ("måndag"), `departure_time`, `arrival_time`, `summary`, `minutes_left`, `lines`, `changes`, `change_minutes` (minuter för varje byte), samt `departure`, `arrival_at_school` och `school_start` som fullständiga tidpunkter. |
 | `binary_sensor.time_to_leave_now` | På de sista minuterna innan det är dags att gå (5 minuter som standard, ändras med **Minuter före**). |
 
 Sensorerna uppdateras varje minut de tre sista timmarna före skolstart och var 15:e minut annars, med SL:s realtidsdata. Om något går fel (till exempel att SL inte svarar eller att hållplatser saknas) blir `sensor.time_to_leave` `unknown` och attributet `reason` säger varför.

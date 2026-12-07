@@ -8,7 +8,7 @@
 
 import { readFile } from 'node:fs/promises';
 import { fetchTrips as slFetchTrips } from './public/sl.js';
-import { buildPlan, mustArriveAtStop, nextSchoolStart } from './public/planner.js';
+import { buildPlan, changeTimes, mustArriveAtStop, nextSchoolStart } from './public/planner.js';
 
 export const SENSOR_ID = 'sensor.time_to_leave';
 export const BINARY_SENSOR_ID = 'binary_sensor.time_to_leave_now';
@@ -20,7 +20,7 @@ const ACTIVE_INTERVAL = MINUTE;
 const IDLE_INTERVAL = 15 * MINUTE;
 const ERROR_INTERVAL = 5 * MINUTE;
 
-const DEFAULTS = { walkToStop: 5, walkToSchool: 5, buffer: 5, maxChanges: 1, startTimes: {} };
+const DEFAULTS = { walkToStop: 5, walkToSchool: 5, buffer: 5, maxChanges: 1, minChangeTime: 0, startTimes: {} };
 
 const iso = (d) => (d ? d.toISOString() : null);
 // "07:40" and "måndag" in Stockholm time, for cards that show a clock time instead of "in 13 hours".
@@ -67,6 +67,7 @@ export function sensorStates({ plan = null, schoolStart = null, reason = null, n
         school_start: iso(plan.schoolStart),
         lines: journey.lines,
         changes: Math.max(0, journey.legs.length - 1),
+        change_minutes: changeTimes(journey),
         first_stop: journey.legs[0]?.from || null,
       },
     },
